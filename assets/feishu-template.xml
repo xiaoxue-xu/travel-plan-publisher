@@ -1,0 +1,54 @@
+<doc>
+<title>{TITLE}</title>
+<h1>行程规划</h1>
+<grid>
+  <column width-ratio="0.700000">
+    <h2 background-color="light-yellow">{MM.DD}</h2>
+    <p>{TIMELINE_ITEMS_WITH_EXECUTION_NOTES}</p>
+  </column>
+  <column width-ratio="0.300000">
+    <h2 background-color="light-blue">{WEATHER_OR_CITY_CHAIN}</h2>
+    <p>入住：{LODGING}</p>
+    <p>{APPLICABLE_MEALS_ONE_PER_LINE}</p>
+  </column>
+</grid>
+<callout emoji="💡" background-color="light-yellow" border-color="yellow">
+  <h1>Tips</h1>
+  <h2>总体路线</h2>
+  <p>{ROUTE_OVERVIEW}</p>
+  <h2>为什么这样安排</h2>
+  <p>{DECISION_REASONS_WITH_TRADEOFFS}</p>
+  <h2>重要提醒</h2>
+  <p>{IMPORTANT_NOTICES}</p>
+  {PLAN_B_SECTION_IF_NEEDED}
+  <h2>信息核验</h2>
+  <p>{VERIFICATION_DATE_AND_RECHECK_ITEMS}</p>
+</callout>
+<h1>地点收集</h1>
+<callout emoji="📍" background-color="light-blue" border-color="blue">
+  <p>地点库使用本次旅行独立 Base 的“地点收集”画廊视图。</p>
+  <p><a href="{FEISHU_PLACES_GALLERY_VIEW_URL}">打开地点收集画廊</a></p>
+</callout>
+<h1>check List</h1>
+<p>{OPTIONAL_CHECKLIST_GROUPING_NOTE}</p>
+<grid>
+  <column width-ratio="0.333333"><h2>❗️ 重要</h2><checkbox done="false">{IMPORTANT_ITEM}</checkbox></column>
+  <column width-ratio="0.333333"><h2>📱 电子用品</h2><checkbox done="false">{ELECTRONICS_ITEM}</checkbox></column>
+  <column width-ratio="0.333334"><h2>🦷 日用品</h2><checkbox done="false">{DAILY_ITEM}</checkbox></column>
+</grid>
+<grid>
+  <column width-ratio="0.333333"><h2>👕 衣物</h2><checkbox done="false">{CLOTHING_ITEM}</checkbox></column>
+  <column width-ratio="0.333333"><h2>💊 医药包</h2><checkbox done="false">{MEDICAL_ITEM}</checkbox></column>
+  <column width-ratio="0.333334"><h2>💄 化妆品</h2><checkbox done="false">{COSMETICS_ITEM}</checkbox></column>
+</grid>
+<grid>
+  <column width-ratio="0.500000"><h2>📂 带去</h2><checkbox done="false">{BRING_ITEM}</checkbox></column>
+  <column width-ratio="0.500000"><h2>🧰 带走</h2><checkbox done="false">{TAKE_HOME_ITEM}</checkbox></column>
+</grid>
+<h1>支出</h1>
+<callout emoji="💳" background-color="light-green" border-color="green">
+  <p>支出库使用同一旅行 Base 的“支出”表格视图。</p>
+  <p>支出表包含 URL 类型的“预订链接”；无 FlyAI 精确匹配结果时单元格留空。</p>
+  <p><a href="{FEISHU_EXPENSES_GRID_VIEW_URL}">打开支出表格</a></p>
+</callout>
+</doc>

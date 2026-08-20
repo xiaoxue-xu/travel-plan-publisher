@@ -1,0 +1,1984 @@
+{
+  "schema_version": "6.0",
+  "profile": {
+    "id": "general",
+    "resolved_preferences": {
+      "lodging": {
+        "group_preference": "none",
+        "priority": "减少核心景点通勤"
+      }
+    },
+    "output_policy": {
+      "targets": [
+        "feishu",
+        "notion",
+        "local_markdown"
+      ],
+      "source": "user",
+      "notion_parent_id": null,
+      "local_root": null
+    }
+  },
+  "intake": {
+    "status": "ready",
+    "lodging_required": true,
+    "lodging_preference_status": "provided",
+    "assumptions": [
+      "示例假设两位成人可接受早上07:00出发",
+      "示例内容仅用于演示结构，发布真实行程前必须重新核验来源"
+    ]
+  },
+  "trip": {
+    "origin_city_id": "CITY001",
+    "destination_city_ids": [
+      "CITY002"
+    ],
+    "start_at": "2026-08-15T07:00:00+08:00",
+    "end_at": "2026-08-16T17:30:00+08:00",
+    "travelers": "2位成人",
+    "transport_mode": "自驾",
+    "budget": "舒适"
+  },
+  "cities": [
+    {
+      "id": "CITY001",
+      "name": "上海",
+      "province": "上海",
+      "country": "中国",
+      "timezone": "Asia/Shanghai",
+      "weather_city_name": "上海",
+      "weather_code": "101020100"
+    },
+    {
+      "id": "CITY002",
+      "name": "杭州",
+      "province": "浙江",
+      "country": "中国",
+      "timezone": "Asia/Shanghai",
+      "weather_city_name": "杭州",
+      "weather_code": "101210101"
+    }
+  ],
+  "workflow": {
+    "research_completed_at": "2026-08-10T12:00:00+08:00",
+    "planned_at": "2026-08-10T13:00:00+08:00"
+  },
+  "research": {
+    "status": "complete",
+    "blocked_user_action": null,
+    "discovery_assistant": {
+      "policy": "required",
+      "status": "complete",
+      "provider": "xiaohongshu-diandian",
+      "entry_url": "https://www.xiaohongshu.com/ai_chat",
+      "scopes": [
+        {
+          "id": "DSCOPE001",
+          "kind": "destination_city",
+          "label": "杭州",
+          "city_ids": [
+            "CITY002"
+          ],
+          "place_ids": [
+            "P001",
+            "P002",
+            "P003",
+            "P004",
+            "P005",
+            "P006",
+            "P007"
+          ]
+        }
+      ],
+      "searches": [
+        {
+          "id": "DSQ001",
+          "dimension": "destination_landscape",
+          "topic": "overview",
+          "query": "杭州旅游攻略",
+          "location_terms": [
+            "杭州"
+          ],
+          "brief_basis": [
+            "目的地为杭州",
+            "两位成人",
+            "两日舒适节奏"
+          ],
+          "scope_ids": [
+            "DSCOPE001"
+          ]
+        },
+        {
+          "id": "DSQ002",
+          "dimension": "route_timing",
+          "topic": "route",
+          "query": "杭州自驾游",
+          "location_terms": [
+            "杭州"
+          ],
+          "brief_basis": [
+            "首日自驾抵达",
+            "次日17:30前结束",
+            "希望控制步行强度"
+          ],
+          "scope_ids": [
+            "DSCOPE001"
+          ]
+        },
+        {
+          "id": "DSQ003",
+          "dimension": "stay_food_logistics",
+          "topic": "food",
+          "query": "杭州美食",
+          "location_terms": [
+            "杭州"
+          ],
+          "brief_basis": [
+            "需要住宿一晚",
+            "次日需要寄存行李",
+            "一日三餐作为路线节点"
+          ],
+          "scope_ids": [
+            "DSCOPE001"
+          ]
+        },
+        {
+          "id": "DSQ004",
+          "dimension": "stay_food_logistics",
+          "topic": "lodging",
+          "query": "杭州住宿攻略",
+          "location_terms": [
+            "杭州"
+          ],
+          "brief_basis": [
+            "需要住宿一晚",
+            "次日需要寄存行李"
+          ],
+          "scope_ids": [
+            "DSCOPE001"
+          ]
+        },
+        {
+          "id": "DSQ005",
+          "dimension": "stay_food_logistics",
+          "topic": "parking",
+          "query": "杭州停车攻略",
+          "location_terms": [
+            "杭州"
+          ],
+          "brief_basis": [
+            "首日自驾抵达",
+            "需要核验湖滨停车与步行衔接"
+          ],
+          "scope_ids": [
+            "DSCOPE001"
+          ]
+        }
+      ],
+      "sessions": [
+        {
+          "id": "DS001",
+          "search_id": "DSQ001",
+          "status": "complete",
+          "searched_at": "2026-08-10T10:30:00+08:00",
+          "answer_snapshot_ref": "research/xhs/hangzhou/diandian/DS001.md",
+          "reported_synthesis_note_count": 99,
+          "recalled_notes": [
+            {
+              "source_note_id": "66a000000000000000000014",
+              "canonical_url": "https://www.xiaohongshu.com/explore/66a000000000000000000014"
+            }
+          ],
+          "answer_claims": [
+            {
+              "id": "DC001",
+              "topic": "overview",
+              "summary": "室内博物馆可作为湖滨路线的候选体验，入馆动线需继续核验。",
+              "recalled_note_ids": [
+                "66a000000000000000000014"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "DS002",
+          "search_id": "DSQ002",
+          "status": "complete",
+          "searched_at": "2026-08-10T10:40:00+08:00",
+          "answer_snapshot_ref": "research/xhs/hangzhou/diandian/DS002.json",
+          "recalled_notes": [
+            {
+              "source_note_id": "66a000000000000000000002",
+              "canonical_url": "https://www.xiaohongshu.com/explore/66a000000000000000000002"
+            },
+            {
+              "source_note_id": "66a000000000000000000010",
+              "canonical_url": "https://www.xiaohongshu.com/explore/66a000000000000000000010"
+            },
+            {
+              "source_note_id": "66a000000000000000000017",
+              "canonical_url": "https://www.xiaohongshu.com/explore/66a000000000000000000017"
+            }
+          ],
+          "answer_claims": [
+            {
+              "id": "DC002",
+              "topic": "route",
+              "summary": "湖滨核心步行适合优先核验上午时段与短线动线。",
+              "recalled_note_ids": [
+                "66a000000000000000000002",
+                "66a000000000000000000010"
+              ]
+            },
+            {
+              "id": "DC003",
+              "topic": "route",
+              "summary": "孤山步行终点可与具体午餐门店连成路线节点。",
+              "recalled_note_ids": [
+                "66a000000000000000000017"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "DS003",
+          "search_id": "DSQ003",
+          "status": "complete",
+          "searched_at": "2026-08-10T10:50:00+08:00",
+          "answer_snapshot_ref": "research/xhs/hangzhou/diandian/DS003.html",
+          "recalled_notes": [
+            {
+              "source_note_id": "66a000000000000000000011",
+              "canonical_url": "https://www.xiaohongshu.com/explore/66a000000000000000000011"
+            },
+            {
+              "source_note_id": "66a000000000000000000012",
+              "canonical_url": "https://www.xiaohongshu.com/explore/66a000000000000000000012"
+            },
+            {
+              "source_note_id": "66a000000000000000000013",
+              "canonical_url": "https://www.xiaohongshu.com/explore/66a000000000000000000013"
+            },
+            {
+              "source_note_id": "66a000000000000000000015",
+              "canonical_url": "https://www.xiaohongshu.com/explore/66a000000000000000000015"
+            },
+            {
+              "source_note_id": "66a000000000000000000016",
+              "canonical_url": "https://www.xiaohongshu.com/explore/66a000000000000000000016"
+            }
+          ],
+          "answer_claims": [
+            {
+              "id": "DC005",
+              "topic": "food",
+              "summary": "早餐与两家顺路餐厅可继续按具体门店和营业时段核验。",
+              "recalled_note_ids": [
+                "66a000000000000000000011",
+                "66a000000000000000000015",
+                "66a000000000000000000016"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "DS004",
+          "search_id": "DSQ004",
+          "status": "complete",
+          "searched_at": "2026-08-10T11:00:00+08:00",
+          "answer_snapshot_ref": "research/xhs/hangzhou/diandian/DS004.html",
+          "recalled_notes": [
+            {
+              "source_note_id": "66a000000000000000000012",
+              "canonical_url": "https://www.xiaohongshu.com/explore/66a000000000000000000012"
+            },
+            {
+              "source_note_id": "66a000000000000000000013",
+              "canonical_url": "https://www.xiaohongshu.com/explore/66a000000000000000000013"
+            }
+          ],
+          "answer_claims": [
+            {
+              "id": "DC006",
+              "topic": "lodging",
+              "summary": "湖滨住宿与退房后寄存行李可减少跨区往返。",
+              "recalled_note_ids": [
+                "66a000000000000000000012",
+                "66a000000000000000000013"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "DS005",
+          "search_id": "DSQ005",
+          "status": "complete",
+          "searched_at": "2026-08-10T11:10:00+08:00",
+          "answer_snapshot_ref": "research/xhs/hangzhou/diandian/DS005.html",
+          "recalled_notes": [
+            {
+              "source_note_id": "66a000000000000000000002",
+              "canonical_url": "https://www.xiaohongshu.com/explore/66a000000000000000000002"
+            }
+          ],
+          "answer_claims": [
+            {
+              "id": "DC007",
+              "topic": "parking",
+              "summary": "湖滨停车后转入短线步行动线可减少核心区内驾车移动。",
+              "recalled_note_ids": [
+                "66a000000000000000000002"
+              ]
+            }
+          ]
+        }
+      ],
+      "override": null
+    },
+    "original_note_access": {
+      "status": "available",
+      "selected_provider": "xiaohongshu-redbook",
+      "providers": [
+        {
+          "provider": "xiaohongshu-redbook",
+          "adapter_version": "0.8.1",
+          "capabilities": [
+            "search",
+            "read",
+            "snapshot"
+          ],
+          "checked_at": "2026-08-10T10:15:00+08:00",
+          "status": "available",
+          "reason": null
+        },
+        {
+          "provider": "xiaohongshu-browser",
+          "adapter_version": "browser-session-v1",
+          "capabilities": [
+            "search",
+            "read",
+            "snapshot"
+          ],
+          "checked_at": "2026-08-10T10:20:00+08:00",
+          "status": "unavailable",
+          "reason": "current_session_unavailable"
+        }
+      ]
+    },
+    "applications": [
+      {
+        "id": "RA001",
+        "place_id": "P001",
+        "evidence_id": "E002",
+        "discovery_claim_ids": [
+          "DC002"
+        ],
+        "applied_to": "timing",
+        "summary": "根据实地客流体验把湖滨核心步行安排在上午"
+      },
+      {
+        "id": "RA002",
+        "place_id": "P001",
+        "evidence_id": "E010",
+        "discovery_claim_ids": [
+          "DC002"
+        ],
+        "applied_to": "guide",
+        "summary": "采用另一位作者的短线动线建议控制步行范围"
+      },
+      {
+        "id": "RA003",
+        "place_id": "P002",
+        "evidence_id": "E011",
+        "discovery_claim_ids": [
+          "DC005"
+        ],
+        "applied_to": "meal",
+        "summary": "把顺路杭帮菜门店作为首日午餐节点"
+      },
+      {
+        "id": "RA004",
+        "place_id": "P003",
+        "evidence_id": "E012",
+        "discovery_claim_ids": [
+          "DC006"
+        ],
+        "applied_to": "lodging",
+        "summary": "使用住客体验核验酒店对湖滨路线的通勤优势"
+      },
+      {
+        "id": "RA005",
+        "place_id": "P003",
+        "evidence_id": "E013",
+        "discovery_claim_ids": [
+          "DC006"
+        ],
+        "applied_to": "selection",
+        "summary": "用独立住客的行李寄存体验支撑酒店选择"
+      },
+      {
+        "id": "RA006",
+        "place_id": "P004",
+        "evidence_id": "E014",
+        "discovery_claim_ids": [
+          "DC001"
+        ],
+        "applied_to": "guide",
+        "summary": "将真实入馆动线写入预约与游览攻略"
+      },
+      {
+        "id": "RA007",
+        "place_id": "P005",
+        "evidence_id": "E015",
+        "discovery_claim_ids": [
+          "DC005"
+        ],
+        "applied_to": "meal",
+        "summary": "根据晚餐体验将门店安排在夜游路线之后"
+      },
+      {
+        "id": "RA008",
+        "place_id": "P006",
+        "evidence_id": "E016",
+        "discovery_claim_ids": [
+          "DC005"
+        ],
+        "applied_to": "meal",
+        "summary": "根据住客早餐体验保留酒店内早餐节点"
+      },
+      {
+        "id": "RA009",
+        "place_id": "P007",
+        "evidence_id": "E017",
+        "discovery_claim_ids": [],
+        "applied_to": "meal",
+        "summary": "通过直接检索原帖获得实地用餐体验，选择靠近孤山的午餐门店"
+      },
+      {
+        "id": "RA010",
+        "place_id": "P001",
+        "evidence_id": "E002",
+        "discovery_claim_ids": [
+          "DC007"
+        ],
+        "applied_to": "parking",
+        "summary": "将湖滨停车后转入短线步行的经验写入停车建议"
+      }
+    ],
+    "image_exceptions": [
+      {
+        "id": "IMGX001",
+        "place_id": "P007",
+        "reason": "已检查示例官方页与自然体验笔记，暂未找到地点和使用权均可确认的图片",
+        "checked_source_urls": [
+          "https://www.xiaohongshu.com/explore/66a000000000000000000017",
+          "https://example.com/official/restaurant-g"
+        ]
+      }
+    ]
+  },
+  "travel_inventory": {
+    "preferred_provider": "flyai",
+    "providers": [
+      {
+        "id": "flyai",
+        "adapter_version": "1.0.16",
+        "status": "available",
+        "checked_at": "2026-08-10T12:10:00+08:00",
+        "capabilities": [
+          "flight",
+          "hotel",
+          "marriott-hotel",
+          "poi"
+        ],
+        "reason": null
+      }
+    ],
+    "queries": [
+      {
+        "id": "TIQ001",
+        "provider": "flyai",
+        "kind": "flight",
+        "status": "no_results",
+        "message": "本次自驾行程无需航班候选",
+        "checked_at": "2026-08-10T12:11:00+08:00",
+        "input": {
+          "origin": "上海",
+          "destination": "杭州",
+          "dep_date": "2026-08-15"
+        },
+        "results": []
+      },
+      {
+        "id": "TIQ002",
+        "provider": "flyai",
+        "kind": "hotel",
+        "status": "success",
+        "message": "success",
+        "checked_at": "2026-08-10T12:12:00+08:00",
+        "input": {
+          "dest_name": "杭州",
+          "check_in_date": "2026-08-15",
+          "check_out_date": "2026-08-16"
+        },
+        "results": [
+          {
+            "id": "TIR001",
+            "provider": "flyai",
+            "kind": "hotel",
+            "stable_id": "example-hotel-001",
+            "name": "杭州湖滨示例酒店",
+            "city": "杭州",
+            "status": "bookable",
+            "price": {
+              "raw": "¥250",
+              "amount": 250,
+              "currency": "CNY",
+              "unit": "night"
+            },
+            "booking_url": "https://example.com/flyai/hotel/example-hotel-001/book",
+            "image_url": "https://example.com/assets/example-hotel-001.jpg",
+            "raw_field_paths": {
+              "stable_id": "$.data.itemList[3].shId",
+              "name": "$.data.itemList[3].name",
+              "price": "$.data.itemList[3].price",
+              "booking_url": "$.data.itemList[3].detailUrl",
+              "image_url": "$.data.itemList[3].mainPic"
+            }
+          }
+        ]
+      },
+      {
+        "id": "TIQ003",
+        "provider": "flyai",
+        "kind": "marriott-hotel",
+        "status": "no_results",
+        "message": "本次住宿偏好未指定酒店集团，完成能力探测后使用普通酒店结果",
+        "checked_at": "2026-08-10T12:13:00+08:00",
+        "input": {
+          "dest_name": "杭州",
+          "check_in_date": "2026-08-15",
+          "check_out_date": "2026-08-16"
+        },
+        "results": []
+      },
+      {
+        "id": "TIQ004",
+        "provider": "flyai",
+        "kind": "poi",
+        "status": "no_results",
+        "message": "示例地点使用官方与UGC证据，能力探测完成且本次未采用商品候选",
+        "checked_at": "2026-08-10T12:14:00+08:00",
+        "input": {
+          "city_name": "杭州",
+          "keyword": "西湖"
+        },
+        "results": []
+      }
+    ]
+  },
+  "evidence": [
+    {
+      "id": "E001",
+      "claim": "西湖湖滨区域全天可进入，具体游览和设施开放以现场公告为准",
+      "claim_type": "fact",
+      "source_type": "official",
+      "channel": "website",
+      "publisher": "示例官方发布主体",
+      "url": "https://example.com/official/west-lake",
+      "published_at": null,
+      "checked_at": "2026-08-10",
+      "confidence": "high"
+    },
+    {
+      "id": "E002",
+      "claim": "近期体验显示湖滨上午相对舒适，午后客流增加",
+      "claim_type": "experience",
+      "source_type": "ugc",
+      "channel": "xiaohongshu",
+      "publisher": "示例作者甲",
+      "url": "https://www.xiaohongshu.com/explore/66a000000000000000000002",
+      "published_at": "2026-07-20",
+      "checked_at": "2026-08-10",
+      "trip_period": "2026-07",
+      "page_type": "note",
+      "origin_kind": "original_note",
+      "body_read": true,
+      "content_nature": "natural_experience",
+      "usage": "support",
+      "ugc_status": "corroborated",
+      "read_audit": {
+        "provider": "xiaohongshu-redbook",
+        "adapter_version": "0.8.1",
+        "access_status": "available",
+        "source_note_id": "66a000000000000000000002",
+        "canonical_url": "https://www.xiaohongshu.com/explore/66a000000000000000000002",
+        "fetched_at": "2026-08-10T11:02:00+08:00",
+        "raw_snapshot_ref": "research/xhs/hangzhou/results/E002.json",
+        "field_paths": {
+          "body": "$.desc",
+          "author": "$.user.nickname"
+        },
+        "link_verified_at": "2026-08-10T11:02:00+08:00"
+      },
+      "confidence": "medium"
+    },
+    {
+      "id": "E003",
+      "claim": "西湖湖滨示例图片来自官方素材页",
+      "claim_type": "image",
+      "source_type": "official",
+      "channel": "website",
+      "publisher": "示例官方发布主体",
+      "url": "https://example.com/official/west-lake/photo",
+      "published_at": null,
+      "checked_at": "2026-08-10",
+      "confidence": "high"
+    },
+    {
+      "id": "E004",
+      "claim": "示例餐厅午餐时段营业，真实计划须复核当日营业安排",
+      "claim_type": "fact",
+      "source_type": "official",
+      "channel": "wechat",
+      "publisher": "示例餐厅",
+      "url": "https://example.com/wechat/restaurant-a",
+      "published_at": "2026-08-01",
+      "checked_at": "2026-08-10",
+      "confidence": "high"
+    },
+    {
+      "id": "E005",
+      "claim": "示例酒店可办理入住，权益与房态须在真实预订前逐店核验",
+      "claim_type": "fact",
+      "source_type": "official",
+      "channel": "website",
+      "publisher": "示例酒店",
+      "url": "https://example.com/official/hotel-a",
+      "published_at": null,
+      "checked_at": "2026-08-10",
+      "confidence": "high"
+    },
+    {
+      "id": "E006",
+      "claim": "示例博物馆需要预约入馆时段",
+      "claim_type": "fact",
+      "source_type": "official",
+      "channel": "wechat",
+      "publisher": "示例博物馆",
+      "url": "https://example.com/wechat/museum-reservation",
+      "published_at": "2026-08-01",
+      "checked_at": "2026-08-10",
+      "confidence": "high"
+    },
+    {
+      "id": "E007",
+      "claim": "2026-08-15上海多云，25℃~30℃",
+      "claim_type": "fact",
+      "source_type": "official",
+      "channel": "website",
+      "publisher": "中国天气网",
+      "url": "https://www.weather.com.cn/weather40d/101020100.shtml",
+      "published_at": null,
+      "checked_at": "2026-08-10",
+      "confidence": "medium"
+    },
+    {
+      "id": "E008",
+      "claim": "2026-08-15杭州晴，23℃~34℃",
+      "claim_type": "fact",
+      "source_type": "official",
+      "channel": "website",
+      "publisher": "中国天气网",
+      "url": "https://www.weather.com.cn/weather40d/101210101.shtml",
+      "published_at": null,
+      "checked_at": "2026-08-10",
+      "confidence": "medium"
+    },
+    {
+      "id": "E009",
+      "claim": "2026-08-16杭州阵雨，24℃~31℃",
+      "claim_type": "fact",
+      "source_type": "official",
+      "channel": "website",
+      "publisher": "中国天气网",
+      "url": "https://www.weather.com.cn/weather40d/101210101.shtml",
+      "published_at": null,
+      "checked_at": "2026-08-10",
+      "confidence": "medium"
+    },
+    {
+      "id": "E010",
+      "claim": "短线环湖动线可减少午后长距离步行",
+      "claim_type": "experience",
+      "source_type": "ugc",
+      "channel": "xiaohongshu",
+      "publisher": "示例作者乙",
+      "url": "https://www.xiaohongshu.com/explore/66a000000000000000000010",
+      "published_at": "2026-07-18",
+      "checked_at": "2026-08-10",
+      "trip_period": "2026-07",
+      "page_type": "note",
+      "origin_kind": "original_note",
+      "body_read": true,
+      "content_nature": "natural_experience",
+      "usage": "support",
+      "ugc_status": "corroborated",
+      "read_audit": {
+        "provider": "xiaohongshu-redbook",
+        "adapter_version": "0.8.1",
+        "access_status": "available",
+        "source_note_id": "66a000000000000000000010",
+        "canonical_url": "https://www.xiaohongshu.com/explore/66a000000000000000000010",
+        "fetched_at": "2026-08-10T11:10:00+08:00",
+        "raw_snapshot_ref": "research/xhs/hangzhou/results/E010.json",
+        "field_paths": {
+          "body": "$.desc",
+          "author": "$.user.nickname"
+        },
+        "link_verified_at": "2026-08-10T11:10:00+08:00"
+      },
+      "confidence": "medium"
+    },
+    {
+      "id": "E011",
+      "claim": "门店适合作为湖滨步行后的顺路午餐",
+      "claim_type": "experience",
+      "source_type": "ugc",
+      "channel": "xiaohongshu",
+      "publisher": "示例作者丙",
+      "url": "https://www.xiaohongshu.com/explore/66a000000000000000000011",
+      "published_at": "2026-07-16",
+      "checked_at": "2026-08-10",
+      "trip_period": "2026-07",
+      "page_type": "note",
+      "origin_kind": "original_note",
+      "body_read": true,
+      "content_nature": "natural_experience",
+      "usage": "support",
+      "ugc_status": "single_report",
+      "read_audit": {
+        "provider": "xiaohongshu-redbook",
+        "adapter_version": "0.8.1",
+        "access_status": "available",
+        "source_note_id": "66a000000000000000000011",
+        "canonical_url": "https://www.xiaohongshu.com/explore/66a000000000000000000011",
+        "fetched_at": "2026-08-10T11:11:00+08:00",
+        "raw_snapshot_ref": "research/xhs/hangzhou/results/E011.json",
+        "field_paths": {
+          "body": "$.desc",
+          "author": "$.user.nickname"
+        },
+        "link_verified_at": "2026-08-10T11:11:00+08:00"
+      },
+      "confidence": "medium"
+    },
+    {
+      "id": "E012",
+      "claim": "酒店靠近湖滨，步行进入核心路线较省时",
+      "claim_type": "experience",
+      "source_type": "ugc",
+      "channel": "xiaohongshu",
+      "publisher": "示例作者丁",
+      "url": "https://www.xiaohongshu.com/explore/66a000000000000000000012",
+      "published_at": "2026-06-28",
+      "checked_at": "2026-08-10",
+      "trip_period": "2026-06",
+      "page_type": "note",
+      "origin_kind": "original_note",
+      "body_read": true,
+      "content_nature": "natural_experience",
+      "usage": "support",
+      "ugc_status": "corroborated",
+      "read_audit": {
+        "provider": "xiaohongshu-redbook",
+        "adapter_version": "0.8.1",
+        "access_status": "available",
+        "source_note_id": "66a000000000000000000012",
+        "canonical_url": "https://www.xiaohongshu.com/explore/66a000000000000000000012",
+        "fetched_at": "2026-08-10T11:12:00+08:00",
+        "raw_snapshot_ref": "research/xhs/hangzhou/results/E012.json",
+        "field_paths": {
+          "body": "$.desc",
+          "author": "$.user.nickname"
+        },
+        "link_verified_at": "2026-08-10T11:12:00+08:00"
+      },
+      "confidence": "medium"
+    },
+    {
+      "id": "E013",
+      "claim": "退房后寄存行李可衔接次日上午游览",
+      "claim_type": "experience",
+      "source_type": "ugc",
+      "channel": "xiaohongshu",
+      "publisher": "示例作者戊",
+      "url": "https://www.xiaohongshu.com/explore/66a000000000000000000013",
+      "published_at": "2026-07-02",
+      "checked_at": "2026-08-10",
+      "trip_period": "2026-07",
+      "page_type": "note",
+      "origin_kind": "original_note",
+      "body_read": true,
+      "content_nature": "natural_experience",
+      "usage": "support",
+      "ugc_status": "corroborated",
+      "read_audit": {
+        "provider": "xiaohongshu-redbook",
+        "adapter_version": "0.8.1",
+        "access_status": "available",
+        "source_note_id": "66a000000000000000000013",
+        "canonical_url": "https://www.xiaohongshu.com/explore/66a000000000000000000013",
+        "fetched_at": "2026-08-10T11:13:00+08:00",
+        "raw_snapshot_ref": "research/xhs/hangzhou/results/E013.json",
+        "field_paths": {
+          "body": "$.desc",
+          "author": "$.user.nickname"
+        },
+        "link_verified_at": "2026-08-10T11:13:00+08:00"
+      },
+      "confidence": "medium"
+    },
+    {
+      "id": "E014",
+      "claim": "按预约时段提前到场可顺畅完成入馆",
+      "claim_type": "experience",
+      "source_type": "ugc",
+      "channel": "xiaohongshu",
+      "publisher": "示例作者己",
+      "url": "https://www.xiaohongshu.com/explore/66a000000000000000000014",
+      "published_at": "2026-07-08",
+      "checked_at": "2026-08-10",
+      "trip_period": "2026-07",
+      "page_type": "note",
+      "origin_kind": "original_note",
+      "body_read": true,
+      "content_nature": "natural_experience",
+      "usage": "support",
+      "ugc_status": "single_report",
+      "read_audit": {
+        "provider": "xiaohongshu-redbook",
+        "adapter_version": "0.8.1",
+        "access_status": "available",
+        "source_note_id": "66a000000000000000000014",
+        "canonical_url": "https://www.xiaohongshu.com/explore/66a000000000000000000014",
+        "fetched_at": "2026-08-10T11:14:00+08:00",
+        "raw_snapshot_ref": "research/xhs/hangzhou/results/E014.json",
+        "field_paths": {
+          "body": "$.desc",
+          "author": "$.user.nickname"
+        },
+        "link_verified_at": "2026-08-10T11:14:00+08:00"
+      },
+      "confidence": "medium"
+    },
+    {
+      "id": "E015",
+      "claim": "门店适合衔接河坊街傍晚与夜间动线",
+      "claim_type": "experience",
+      "source_type": "ugc",
+      "channel": "xiaohongshu",
+      "publisher": "示例作者庚",
+      "url": "https://www.xiaohongshu.com/explore/66a000000000000000000015",
+      "published_at": "2026-07-12",
+      "checked_at": "2026-08-10",
+      "trip_period": "2026-07",
+      "page_type": "note",
+      "origin_kind": "original_note",
+      "body_read": true,
+      "content_nature": "natural_experience",
+      "usage": "support",
+      "ugc_status": "single_report",
+      "read_audit": {
+        "provider": "xiaohongshu-redbook",
+        "adapter_version": "0.8.1",
+        "access_status": "available",
+        "source_note_id": "66a000000000000000000015",
+        "canonical_url": "https://www.xiaohongshu.com/explore/66a000000000000000000015",
+        "fetched_at": "2026-08-10T11:15:00+08:00",
+        "raw_snapshot_ref": "research/xhs/hangzhou/results/E015.json",
+        "field_paths": {
+          "body": "$.desc",
+          "author": "$.user.nickname"
+        },
+        "link_verified_at": "2026-08-10T11:15:00+08:00"
+      },
+      "confidence": "medium"
+    },
+    {
+      "id": "E016",
+      "claim": "酒店内早餐可节省早间通勤时间",
+      "claim_type": "experience",
+      "source_type": "ugc",
+      "channel": "xiaohongshu",
+      "publisher": "示例作者辛",
+      "url": "https://www.xiaohongshu.com/explore/66a000000000000000000016",
+      "published_at": "2026-07-04",
+      "checked_at": "2026-08-10",
+      "trip_period": "2026-07",
+      "page_type": "note",
+      "origin_kind": "original_note",
+      "body_read": true,
+      "content_nature": "natural_experience",
+      "usage": "support",
+      "ugc_status": "single_report",
+      "read_audit": {
+        "provider": "xiaohongshu-redbook",
+        "adapter_version": "0.8.1",
+        "access_status": "available",
+        "source_note_id": "66a000000000000000000016",
+        "canonical_url": "https://www.xiaohongshu.com/explore/66a000000000000000000016",
+        "fetched_at": "2026-08-10T11:16:00+08:00",
+        "raw_snapshot_ref": "research/xhs/hangzhou/results/E016.json",
+        "field_paths": {
+          "body": "$.desc",
+          "author": "$.user.nickname"
+        },
+        "link_verified_at": "2026-08-10T11:16:00+08:00"
+      },
+      "confidence": "medium"
+    },
+    {
+      "id": "E017",
+      "claim": "午餐店靠近孤山步行终点，适合控制绕行",
+      "claim_type": "experience",
+      "source_type": "ugc",
+      "channel": "xiaohongshu",
+      "publisher": "示例作者壬",
+      "url": "https://www.xiaohongshu.com/explore/66a000000000000000000017",
+      "published_at": "2026-07-06",
+      "checked_at": "2026-08-10",
+      "trip_period": "2026-07",
+      "page_type": "note",
+      "origin_kind": "original_note",
+      "body_read": true,
+      "content_nature": "natural_experience",
+      "usage": "support",
+      "ugc_status": "single_report",
+      "read_audit": {
+        "provider": "xiaohongshu-redbook",
+        "adapter_version": "0.8.1",
+        "access_status": "available",
+        "source_note_id": "66a000000000000000000017",
+        "canonical_url": "https://www.xiaohongshu.com/explore/66a000000000000000000017",
+        "fetched_at": "2026-08-10T11:17:00+08:00",
+        "raw_snapshot_ref": "research/xhs/hangzhou/results/E017.json",
+        "field_paths": {
+          "body": "$.desc",
+          "author": "$.user.nickname"
+        },
+        "link_verified_at": "2026-08-10T11:17:00+08:00"
+      },
+      "confidence": "medium"
+    },
+    {
+      "id": "E018",
+      "claim": "湖滨示例餐厅图片来自官方素材页",
+      "claim_type": "image",
+      "source_type": "official",
+      "channel": "website",
+      "publisher": "示例餐厅",
+      "url": "https://example.com/official/restaurant-a/photo",
+      "published_at": null,
+      "checked_at": "2026-08-10",
+      "confidence": "high"
+    },
+    {
+      "id": "E019",
+      "claim": "杭州湖滨示例酒店图片来自合成的 FlyAI 酒店库存结果",
+      "claim_type": "image",
+      "source_type": "commercial_inventory",
+      "channel": "flyai",
+      "publisher": "FlyAI",
+      "url": "https://example.com/assets/example-hotel-001.jpg",
+      "published_at": null,
+      "checked_at": "2026-08-10",
+      "confidence": "high"
+    },
+    {
+      "id": "E020",
+      "claim": "杭州室内示例博物馆图片来自官方素材页",
+      "claim_type": "image",
+      "source_type": "official",
+      "channel": "website",
+      "publisher": "示例博物馆",
+      "url": "https://example.com/official/museum/photo",
+      "published_at": null,
+      "checked_at": "2026-08-10",
+      "confidence": "high"
+    },
+    {
+      "id": "E021",
+      "claim": "河坊街示例晚餐店图片来自官方素材页",
+      "claim_type": "image",
+      "source_type": "official",
+      "channel": "website",
+      "publisher": "示例晚餐店",
+      "url": "https://example.com/official/restaurant-e/photo",
+      "published_at": null,
+      "checked_at": "2026-08-10",
+      "confidence": "high"
+    },
+    {
+      "id": "E022",
+      "claim": "酒店全日餐厅图片来自酒店官方素材页",
+      "claim_type": "image",
+      "source_type": "official",
+      "channel": "website",
+      "publisher": "示例酒店",
+      "url": "https://example.com/official/hotel-breakfast/photo",
+      "published_at": null,
+      "checked_at": "2026-08-10",
+      "confidence": "high"
+    }
+  ],
+  "places_database": {
+    "field_policy": {
+      "region_enabled": true,
+      "reservation_enabled": true
+    },
+    "records": [
+      {
+        "id": "P001",
+        "sort_order": 10,
+        "selected": true,
+        "research_tier": "core",
+        "city_id": "CITY002",
+        "name": "西湖湖滨",
+        "region": "杭州",
+        "category": "景点",
+        "tags": [
+          "城市名片",
+          "建议上午",
+          "适合步行"
+        ],
+        "guide_notes": "从湖滨进入，按体力选择短线步行；真实行程须复核活动和临时管制。",
+        "reservation": {
+          "required": false,
+          "instruction": "",
+          "evidence_ids": [
+            "E001"
+          ]
+        },
+        "parking_advice": "使用核验过的公共停车场，周末预留排队时间。",
+        "images": [
+          {
+            "sort_order": 10,
+            "source_url": "https://example.com/assets/west-lake.jpg",
+            "asset_ref": "example-images/P001.png",
+            "asset": {
+              "sha256": "5700699fcb01706280d3913432b5907a24b30795eff280d5c3fda181c2b0ded1",
+              "mime_type": "image/png",
+              "bytes": 1212,
+              "width": 640,
+              "height": 360,
+              "retrieved_at": "2026-08-10T12:19:00+08:00"
+            },
+            "publication_rights": {
+              "status": "licensed",
+              "basis": "仓库原创的合成占位图，随本仓库按 MIT License 分发",
+              "confirmed_at": "2026-08-10T12:19:00+08:00",
+              "scopes": ["notion", "feishu", "markdown"]
+            },
+            "evidence_id": "E003",
+            "caption": "西湖湖滨示例图",
+            "source_kind": "official",
+            "place_ref": "P001",
+            "matched_place_name": "西湖湖滨",
+            "matched_city": "杭州",
+            "inventory_result_ref": null,
+            "source_image_index": null,
+            "visual_review": {
+              "status": "accepted",
+              "reviewed_at": "2026-08-10T12:20:00+08:00",
+              "basis": "逐图确认主体为该地点，画面适合作为地点卡片图片"
+            }
+          }
+        ],
+        "evidence_ids": [
+          "E001",
+          "E002",
+          "E010"
+        ]
+      },
+      {
+        "id": "P002",
+        "sort_order": 20,
+        "selected": true,
+        "research_tier": "standard",
+        "city_id": "CITY002",
+        "name": "湖滨示例餐厅",
+        "region": "杭州",
+        "category": "美食",
+        "tags": [
+          "杭帮菜",
+          "午餐",
+          "顺路"
+        ],
+        "guide_notes": "按同行人数点菜，真实行程须复核菜单、价格和营业时间。",
+        "reservation": {
+          "required": false,
+          "instruction": "",
+          "evidence_ids": [
+            "E004"
+          ]
+        },
+        "parking_advice": "优先步行前往。",
+        "images": [
+          {
+            "sort_order": 10,
+            "source_url": "https://example.com/assets/restaurant-a.jpg",
+            "asset_ref": "example-images/P002.png",
+            "asset": {
+              "sha256": "55243ecfaddf0c2a06ce0a1e4de6d8f36062569f622f111bb518a8f0b288b2b2",
+              "mime_type": "image/png",
+              "bytes": 1211,
+              "width": 640,
+              "height": 360,
+              "retrieved_at": "2026-08-10T12:19:00+08:00"
+            },
+            "publication_rights": {
+              "status": "licensed",
+              "basis": "仓库原创的合成占位图，随本仓库按 MIT License 分发",
+              "confirmed_at": "2026-08-10T12:19:00+08:00",
+              "scopes": ["notion", "feishu", "markdown"]
+            },
+            "evidence_id": "E018",
+            "caption": "湖滨示例餐厅示例图",
+            "source_kind": "official",
+            "place_ref": "P002",
+            "matched_place_name": "湖滨示例餐厅",
+            "matched_city": "杭州",
+            "inventory_result_ref": null,
+            "source_image_index": null,
+            "visual_review": {
+              "status": "accepted",
+              "reviewed_at": "2026-08-10T12:20:00+08:00",
+              "basis": "逐图确认主体为该地点，画面适合作为地点卡片图片"
+            }
+          }
+        ],
+        "evidence_ids": [
+          "E004",
+          "E011"
+        ]
+      },
+      {
+        "id": "P003",
+        "sort_order": 30,
+        "selected": true,
+        "research_tier": "core",
+        "city_id": "CITY002",
+        "name": "杭州湖滨示例酒店",
+        "region": "杭州",
+        "category": "住宿",
+        "tags": [
+          "靠近核心路线",
+          "减少折返",
+          "可寄存行李"
+        ],
+        "guide_notes": "真实行程须核验房态、价格、早餐、停车和入住退房政策。",
+        "reservation": {
+          "required": true,
+          "instruction": "确认方案后预订客房",
+          "evidence_ids": [
+            "E005"
+          ]
+        },
+        "parking_advice": "预订前确认住客停车规则。",
+        "images": [
+          {
+            "sort_order": 10,
+            "source_url": "https://example.com/assets/example-hotel-001.jpg",
+            "asset_ref": "example-images/P003.png",
+            "asset": {
+              "sha256": "8adb11df86cdef5e4eecd76e77a5085d205c6e5af6c64938f5776f5d5662807c",
+              "mime_type": "image/png",
+              "bytes": 1212,
+              "width": 640,
+              "height": 360,
+              "retrieved_at": "2026-08-10T12:19:00+08:00"
+            },
+            "publication_rights": {
+              "status": "licensed",
+              "basis": "仓库原创的合成占位图，随本仓库按 MIT License 分发",
+              "confirmed_at": "2026-08-10T12:19:00+08:00",
+              "scopes": ["notion", "feishu", "markdown"]
+            },
+            "evidence_id": "E019",
+            "caption": "杭州湖滨示例酒店示例图",
+            "source_kind": "flyai_inventory",
+            "place_ref": "P003",
+            "matched_place_name": "杭州湖滨示例酒店",
+            "matched_city": "杭州",
+            "inventory_result_ref": "TIR001",
+            "source_image_index": null,
+            "visual_review": {
+              "status": "accepted",
+              "reviewed_at": "2026-08-10T12:20:00+08:00",
+              "basis": "逐图确认主体为该地点，画面适合作为地点卡片图片"
+            }
+          }
+        ],
+        "evidence_ids": [
+          "E005",
+          "E012",
+          "E013"
+        ]
+      },
+      {
+        "id": "P004",
+        "sort_order": 40,
+        "selected": true,
+        "research_tier": "standard",
+        "city_id": "CITY002",
+        "name": "杭州室内示例博物馆",
+        "region": "杭州",
+        "category": "景点",
+        "tags": [
+          "室内",
+          "雨天友好",
+          "需要预约"
+        ],
+        "guide_notes": "按预约时段入馆，留意临时闭馆通知。",
+        "reservation": {
+          "required": true,
+          "instruction": "通过官方渠道预约入馆时段",
+          "evidence_ids": [
+            "E006"
+          ]
+        },
+        "parking_advice": "优先公共交通或从酒店步行前往。",
+        "images": [
+          {
+            "sort_order": 10,
+            "source_url": "https://example.com/assets/museum.jpg",
+            "asset_ref": "example-images/P004.png",
+            "asset": {
+              "sha256": "393a023dee2fa26ec7f9264171aebb94ff5765145e53947c109e19975762c046",
+              "mime_type": "image/png",
+              "bytes": 1212,
+              "width": 640,
+              "height": 360,
+              "retrieved_at": "2026-08-10T12:19:00+08:00"
+            },
+            "publication_rights": {
+              "status": "licensed",
+              "basis": "仓库原创的合成占位图，随本仓库按 MIT License 分发",
+              "confirmed_at": "2026-08-10T12:19:00+08:00",
+              "scopes": ["notion", "feishu", "markdown"]
+            },
+            "evidence_id": "E020",
+            "caption": "杭州室内示例博物馆示例图",
+            "source_kind": "official",
+            "place_ref": "P004",
+            "matched_place_name": "杭州室内示例博物馆",
+            "matched_city": "杭州",
+            "inventory_result_ref": null,
+            "source_image_index": null,
+            "visual_review": {
+              "status": "accepted",
+              "reviewed_at": "2026-08-10T12:20:00+08:00",
+              "basis": "逐图确认主体为该地点，画面适合作为地点卡片图片"
+            }
+          }
+        ],
+        "evidence_ids": [
+          "E006",
+          "E014"
+        ]
+      },
+      {
+        "id": "P005",
+        "sort_order": 50,
+        "selected": true,
+        "research_tier": "standard",
+        "city_id": "CITY002",
+        "name": "河坊街示例晚餐店",
+        "region": "杭州",
+        "category": "美食",
+        "tags": [
+          "晚餐",
+          "本地风味",
+          "靠近夜游区域"
+        ],
+        "guide_notes": "真实计划须复核等位和营业时间。",
+        "reservation": {
+          "required": false,
+          "instruction": "",
+          "evidence_ids": [
+            "E004"
+          ]
+        },
+        "parking_advice": "从酒店步行或乘公共交通前往。",
+        "images": [
+          {
+            "sort_order": 10,
+            "source_url": "https://example.com/assets/restaurant-e.jpg",
+            "asset_ref": "example-images/P005.png",
+            "asset": {
+              "sha256": "7373f8e07c8ec0a50f4965323a95c00a7eac8edd9dfa091c0bb14d6a2da62190",
+              "mime_type": "image/png",
+              "bytes": 1212,
+              "width": 640,
+              "height": 360,
+              "retrieved_at": "2026-08-10T12:19:00+08:00"
+            },
+            "publication_rights": {
+              "status": "licensed",
+              "basis": "仓库原创的合成占位图，随本仓库按 MIT License 分发",
+              "confirmed_at": "2026-08-10T12:19:00+08:00",
+              "scopes": ["notion", "feishu", "markdown"]
+            },
+            "evidence_id": "E021",
+            "caption": "河坊街示例晚餐店示例图",
+            "source_kind": "official",
+            "place_ref": "P005",
+            "matched_place_name": "河坊街示例晚餐店",
+            "matched_city": "杭州",
+            "inventory_result_ref": null,
+            "source_image_index": null,
+            "visual_review": {
+              "status": "accepted",
+              "reviewed_at": "2026-08-10T12:20:00+08:00",
+              "basis": "逐图确认主体为该地点，画面适合作为地点卡片图片"
+            }
+          }
+        ],
+        "evidence_ids": [
+          "E004",
+          "E015"
+        ]
+      },
+      {
+        "id": "P006",
+        "sort_order": 60,
+        "selected": true,
+        "research_tier": "standard",
+        "city_id": "CITY002",
+        "name": "酒店全日餐厅",
+        "region": "杭州",
+        "category": "美食",
+        "tags": [
+          "早餐",
+          "酒店内",
+          "节省通勤"
+        ],
+        "guide_notes": "早餐权益与开放时间须在真实行程中逐店核验。",
+        "reservation": {
+          "required": false,
+          "instruction": "",
+          "evidence_ids": [
+            "E005"
+          ]
+        },
+        "parking_advice": "使用酒店停车场。",
+        "images": [
+          {
+            "sort_order": 10,
+            "source_url": "https://example.com/assets/hotel-breakfast.jpg",
+            "asset_ref": "example-images/P006.png",
+            "asset": {
+              "sha256": "114613986d7e12feb16742836ce12f9bfb2e7fe791887af667ed829762dac658",
+              "mime_type": "image/png",
+              "bytes": 1214,
+              "width": 640,
+              "height": 360,
+              "retrieved_at": "2026-08-10T12:19:00+08:00"
+            },
+            "publication_rights": {
+              "status": "licensed",
+              "basis": "仓库原创的合成占位图，随本仓库按 MIT License 分发",
+              "confirmed_at": "2026-08-10T12:19:00+08:00",
+              "scopes": ["notion", "feishu", "markdown"]
+            },
+            "evidence_id": "E022",
+            "caption": "酒店全日餐厅示例图",
+            "source_kind": "official",
+            "place_ref": "P006",
+            "matched_place_name": "酒店全日餐厅",
+            "matched_city": "杭州",
+            "inventory_result_ref": null,
+            "source_image_index": null,
+            "visual_review": {
+              "status": "accepted",
+              "reviewed_at": "2026-08-10T12:20:00+08:00",
+              "basis": "逐图确认主体为该地点，画面适合作为地点卡片图片"
+            }
+          }
+        ],
+        "evidence_ids": [
+          "E005",
+          "E016"
+        ]
+      },
+      {
+        "id": "P007",
+        "sort_order": 70,
+        "selected": true,
+        "research_tier": "standard",
+        "city_id": "CITY002",
+        "name": "孤山示例午餐店",
+        "region": "杭州",
+        "category": "美食",
+        "tags": [
+          "午餐",
+          "靠近景点",
+          "减少绕行"
+        ],
+        "guide_notes": "真实计划须复核营业时间和等位。",
+        "reservation": {
+          "required": false,
+          "instruction": "",
+          "evidence_ids": [
+            "E004"
+          ]
+        },
+        "parking_advice": "从景点步行前往。",
+        "images": [],
+        "evidence_ids": [
+          "E004",
+          "E017"
+        ]
+      }
+    ]
+  },
+  "days": [
+    {
+      "id": "DAY01",
+      "date": "2026-08-15",
+      "label": "08.15",
+      "city_sequence": [
+        "CITY001",
+        "CITY002"
+      ],
+      "timeline": [
+        {
+          "id": "EV001",
+          "sort_order": 10,
+          "kind": "transit",
+          "start_time": "07:00",
+          "origin": "上海",
+          "transport_mode": "自驾",
+          "arrival_time": "09:30",
+          "arrival_day_offset": 0,
+          "destination": "杭州西湖湖滨",
+          "activity": "抵达后开始湖滨步行游览",
+          "place_ref": "P001",
+          "note": "从已核验的公共停车场步行进入"
+        },
+        {
+          "id": "EV002",
+          "sort_order": 20,
+          "kind": "onsite",
+          "start_time": "09:30",
+          "destination": "西湖湖滨",
+          "activity": "沿湖短线步行游览",
+          "place_ref": "P001",
+          "note": "根据体力控制步行范围"
+        },
+        {
+          "id": "EV003",
+          "sort_order": 30,
+          "kind": "onsite",
+          "start_time": "12:15",
+          "destination": "湖滨示例餐厅",
+          "activity": "午餐",
+          "place_ref": "P002"
+        },
+        {
+          "id": "EV004",
+          "sort_order": 40,
+          "kind": "transit",
+          "start_time": "14:00",
+          "origin": "湖滨示例餐厅",
+          "transport_mode": "步行",
+          "arrival_time": "14:15",
+          "arrival_day_offset": 0,
+          "destination": "杭州湖滨示例酒店",
+          "activity": "办理入住并寄存行李",
+          "place_ref": "P003"
+        },
+        {
+          "id": "EV005",
+          "sort_order": 50,
+          "kind": "onsite",
+          "start_time": "15:30",
+          "destination": "西湖湖滨",
+          "activity": "完成傍晚短线漫步",
+          "place_ref": "P001",
+          "note": "根据体力缩短步行范围"
+        },
+        {
+          "id": "EV006",
+          "sort_order": 60,
+          "kind": "onsite",
+          "start_time": "18:30",
+          "destination": "河坊街示例晚餐店",
+          "activity": "晚餐",
+          "place_ref": "P005"
+        },
+        {
+          "id": "EV011",
+          "sort_order": 70,
+          "kind": "transit",
+          "start_time": "20:00",
+          "origin": "河坊街示例晚餐店",
+          "transport_mode": "步行",
+          "arrival_time": "20:20",
+          "arrival_day_offset": 0,
+          "destination": "西湖湖滨",
+          "activity": "完成夜间短线散步",
+          "place_ref": "P001"
+        },
+        {
+          "id": "EV012",
+          "sort_order": 80,
+          "kind": "transit",
+          "start_time": "21:20",
+          "origin": "西湖湖滨",
+          "transport_mode": "出租车",
+          "arrival_time": "21:35",
+          "arrival_day_offset": 0,
+          "destination": "杭州湖滨示例酒店",
+          "activity": "返回酒店休息",
+          "place_ref": "P003"
+        }
+      ],
+      "sidebar": {
+        "weather": {
+          "status": "available",
+          "queried_on": "2026-08-10",
+          "forecast_for": "2026-08-15",
+          "observations": [
+            {
+              "city_id": "CITY001",
+              "condition": "多云",
+              "emoji": "☁️",
+              "low_c": 25,
+              "high_c": 30,
+              "source_url": "https://www.weather.com.cn/weather40d/101020100.shtml",
+              "evidence_id": "E007"
+            },
+            {
+              "city_id": "CITY002",
+              "condition": "晴",
+              "emoji": "☀️",
+              "low_c": 23,
+              "high_c": 34,
+              "source_url": "https://www.weather.com.cn/weather40d/101210101.shtml",
+              "evidence_id": "E008"
+            }
+          ]
+        },
+        "lodging": {
+          "status": "hotel",
+          "place_ref": "P003"
+        },
+        "meals": [
+          {
+            "meal_type": "lunch",
+            "sort_order": 20,
+            "place_ref": "P002",
+            "note": "根据同行人数选择杭帮菜"
+          },
+          {
+            "meal_type": "dinner",
+            "sort_order": 30,
+            "place_ref": "P005"
+          }
+        ]
+      },
+      "decision_ids": [
+        "D001",
+        "D002"
+      ]
+    },
+    {
+      "id": "DAY02",
+      "date": "2026-08-16",
+      "label": "08.16",
+      "city_sequence": [
+        "CITY002"
+      ],
+      "timeline": [
+        {
+          "id": "EV007",
+          "sort_order": 10,
+          "kind": "onsite",
+          "start_time": "08:00",
+          "destination": "酒店全日餐厅",
+          "activity": "早餐",
+          "place_ref": "P006"
+        },
+        {
+          "id": "EV008",
+          "sort_order": 20,
+          "kind": "transit",
+          "start_time": "09:00",
+          "origin": "杭州湖滨示例酒店",
+          "transport_mode": "步行",
+          "arrival_time": "09:20",
+          "arrival_day_offset": 0,
+          "destination": "西湖湖滨",
+          "activity": "继续湖滨与孤山方向游览",
+          "place_ref": "P001",
+          "note": "退房后将行李寄存在酒店"
+        },
+        {
+          "id": "EV009",
+          "sort_order": 30,
+          "kind": "onsite",
+          "start_time": "12:00",
+          "destination": "孤山示例午餐店",
+          "activity": "午餐",
+          "place_ref": "P007"
+        },
+        {
+          "id": "EV010",
+          "sort_order": 40,
+          "kind": "transit",
+          "start_time": "16:30",
+          "origin": "西湖湖滨",
+          "transport_mode": "步行",
+          "arrival_time": "17:00",
+          "arrival_day_offset": 0,
+          "destination": "杭州湖滨示例酒店",
+          "activity": "领取行李并结束行程",
+          "place_ref": "P003"
+        }
+      ],
+      "sidebar": {
+        "weather": {
+          "status": "available",
+          "queried_on": "2026-08-10",
+          "forecast_for": "2026-08-16",
+          "observations": [
+            {
+              "city_id": "CITY002",
+              "condition": "阵雨",
+              "emoji": "🌧️",
+              "low_c": 24,
+              "high_c": 31,
+              "source_url": "https://www.weather.com.cn/weather40d/101210101.shtml",
+              "evidence_id": "E009"
+            }
+          ]
+        },
+        "lodging": {
+          "status": "not_required"
+        },
+        "meals": [
+          {
+            "meal_type": "breakfast",
+            "sort_order": 10,
+            "place_ref": "P006"
+          },
+          {
+            "meal_type": "lunch",
+            "sort_order": 20,
+            "place_ref": "P007"
+          }
+        ]
+      },
+      "decision_ids": [
+        "D003"
+      ]
+    }
+  ],
+  "decisions": [
+    {
+      "id": "D001",
+      "scope": "day",
+      "day_id": "DAY01",
+      "event_ids": [
+        "EV001"
+      ],
+      "place_ids": [
+        "P001"
+      ],
+      "category": "transport",
+      "experience_based": false,
+      "decision": "选择07:00从上海自驾出发",
+      "objective": "在上午到达并保留完整湖滨体验窗口",
+      "constraints": [
+        "两位成人同行",
+        "首日需在14:30前抵达酒店区域"
+      ],
+      "user_fixed": false,
+      "alternatives": [
+        {
+          "option": "07:00自驾",
+          "pros": [
+            "门到门移动",
+            "到达后无需再次换乘"
+          ],
+          "cons": [
+            "需要早起",
+            "承担驾驶和停车压力"
+          ]
+        },
+        {
+          "option": "09:00高铁",
+          "pros": [
+            "驾驶负担较低"
+          ],
+          "cons": [
+            "到站后仍需换乘",
+            "压缩上午游览时间"
+          ]
+        }
+      ],
+      "evidence_ids": [
+        "E001",
+        "E002"
+      ],
+      "discovery_claim_ids": [
+        "DC002"
+      ],
+      "reason": "相比09:00高铁，07:00自驾能更早进入湖滨且减少到站后的二次换乘，更符合保留上午步行窗口的目标。",
+      "tradeoff": "需要早起，并承担驾驶疲劳和停车不确定性。",
+      "confidence": "medium",
+      "requires_contingency": false,
+      "contingency_id": null
+    },
+    {
+      "id": "D002",
+      "scope": "trip",
+      "day_id": "DAY01",
+      "event_ids": [
+        "EV004",
+        "EV010"
+      ],
+      "place_ids": [
+        "P003"
+      ],
+      "category": "lodging",
+      "experience_based": true,
+      "decision": "选择杭州湖滨示例酒店",
+      "objective": "降低两天核心地点之间的通勤和行李摩擦",
+      "constraints": [
+        "需要住宿一晚",
+        "次日退房后需要寄存行李"
+      ],
+      "user_fixed": false,
+      "alternatives": [
+        {
+          "option": "杭州湖滨示例酒店",
+          "pros": [
+            "接近两天核心路线",
+            "可减少往返"
+          ],
+          "cons": [
+            "核心区域价格可能较高"
+          ]
+        },
+        {
+          "option": "城东示例酒店",
+          "pros": [
+            "房价可能较低"
+          ],
+          "cons": [
+            "两天均需额外跨区通勤"
+          ]
+        }
+      ],
+      "evidence_ids": [
+        "E005",
+        "E012",
+        "E013"
+      ],
+      "reason": "湖滨住宿能同时服务首日下午、次日上午和行李寄存，相比城东住宿减少多次跨区移动。",
+      "tradeoff": "可能需要接受更高房价，真实预订前需比较当日价差。",
+      "confidence": "medium",
+      "requires_contingency": false,
+      "contingency_id": null
+    },
+    {
+      "id": "D003",
+      "scope": "day",
+      "day_id": "DAY02",
+      "event_ids": [
+        "EV008",
+        "EV009"
+      ],
+      "place_ids": [
+        "P001",
+        "P007"
+      ],
+      "category": "route",
+      "experience_based": true,
+      "decision": "把第二天户外步行安排在上午",
+      "objective": "优先保住核心户外体验并控制午后体力",
+      "constraints": [
+        "17:30前结束行程",
+        "天气可能影响户外体验"
+      ],
+      "user_fixed": false,
+      "alternatives": [
+        {
+          "option": "上午户外、午后机动",
+          "pros": [
+            "先完成核心体验",
+            "午后可按天气调整"
+          ],
+          "cons": [
+            "需要较早退房和寄存行李"
+          ]
+        },
+        {
+          "option": "上午室内、午后户外",
+          "pros": [
+            "上午节奏较轻"
+          ],
+          "cons": [
+            "午后天气和客流风险更高"
+          ]
+        }
+      ],
+      "evidence_ids": [
+        "E002",
+        "E006",
+        "E009",
+        "E017"
+      ],
+      "reason": "先完成湖滨步行能保留核心体验；若天气恶化，已调研的室内博物馆可承担替代，而不会破坏返程边界。",
+      "tradeoff": "需要提前退房并寄存行李。",
+      "confidence": "medium",
+      "requires_contingency": true,
+      "contingency_id": "C001"
+    }
+  ],
+  "tips": {
+    "overall_route": "首日完成跨城移动并在湖滨形成步行闭环，次日继续同一区域，减少跨区折返和行李搬运。",
+    "notes": [
+      "示例天气仅用于验证数据结构，真实规划在规划时查询并记录快照；营业信息在规划时核验",
+      "博物馆预约成功后再将其作为确定锚点"
+    ],
+    "decision_order": [
+      "D001",
+      "D002",
+      "D003"
+    ],
+    "contingencies": [
+      {
+        "id": "C001",
+        "day_id": "DAY02",
+        "trigger": "若规划快照显示2026-08-16杭州阵雨，或现场降雨已明显影响步行",
+        "action": "取消上午湖滨长距离步行，改为已完成预约核验的室内博物馆路线",
+        "reason": "室内路线位于同一区域，仍可保留午餐和17:30结束边界",
+        "weather_evidence_ids": ["E009"]
+      }
+    ],
+    "recheck_items": [
+      "核验酒店房态、价格、早餐和停车权益",
+      "确认博物馆预约结果",
+      "复核餐厅营业时间和等位情况"
+    ]
+  },
+  "checklist": {
+    "important": [
+      "身份证",
+      "驾驶证"
+    ],
+    "electronics": [
+      "手机",
+      "充电宝",
+      "充电线"
+    ],
+    "daily": [
+      "水杯",
+      "纸巾"
+    ],
+    "clothing": [
+      "轻薄防晒外套",
+      "舒适步行鞋"
+    ],
+    "medical": [
+      "个人常用药",
+      "创可贴"
+    ],
+    "cosmetics": [
+      "防晒霜"
+    ],
+    "bring": [
+      "预约凭证",
+      "雨具"
+    ],
+    "take_home": [
+      "随身物品",
+      "购买的伴手礼"
+    ]
+  },
+  "expenses_database": {
+    "currency": "CNY",
+    "records": [
+      {
+        "id": "X001",
+        "sort_order": 10,
+        "item": "上海至杭州自驾交通",
+        "estimated_amount": 500,
+        "actual_amount": null,
+        "category": "交通",
+        "creator": {
+          "kind": "current_user"
+        },
+        "status": "待办",
+        "booking_url": null,
+        "inventory_result_ref": null,
+        "product_ref": null,
+        "product_name": null
+      },
+      {
+        "id": "X002",
+        "sort_order": 20,
+        "item": "杭州湖滨示例酒店1N",
+        "estimated_amount": 250,
+        "actual_amount": null,
+        "category": "住宿",
+        "creator": {
+          "kind": "current_user"
+        },
+        "status": "待办",
+        "booking_url": "https://example.com/flyai/hotel/example-hotel-001/book",
+        "inventory_result_ref": "TIR001",
+        "product_ref": "example-hotel-001",
+        "product_name": "杭州湖滨示例酒店"
+      },
+      {
+        "id": "X003",
+        "sort_order": 30,
+        "item": "两日餐饮x2人",
+        "estimated_amount": 800,
+        "actual_amount": null,
+        "category": "餐饮",
+        "creator": {
+          "kind": "current_user"
+        },
+        "status": "待办",
+        "booking_url": null,
+        "inventory_result_ref": null,
+        "product_ref": null,
+        "product_name": null
+      },
+      {
+        "id": "X004",
+        "sort_order": 40,
+        "item": "免费示例博物馆预约票x2",
+        "estimated_amount": 0,
+        "actual_amount": 0,
+        "category": "门票/活动",
+        "creator": {
+          "kind": "current_user"
+        },
+        "status": "已完成",
+        "booking_url": null,
+        "inventory_result_ref": null,
+        "product_ref": null,
+        "product_name": null
+      }
+    ]
+  },
+  "title": "一湖烟水入杭城｜沿着晨光慢行西子湖畔",
+  "sources_checked_at": "2026-08-10"
+}

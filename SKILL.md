@@ -1,0 +1,167 @@
+---
+name: travel-plan-publisher
+description: Research destinations, build evidence-backed place and expense databases, plan executable itineraries, and publish structured travel documents for Feishu/Lark, Notion, or local Markdown. Use for trips, holidays, road trips, multi-city routes, destination research, itinerary revisions, travel databases, and travel-document publishing. Ask for missing accommodation preferences before planning and keep output choices user-neutral.
+---
+
+# Travel Plan Publisher v3.0.2
+
+先建立可追溯的地点库，再从地点库中选点排线，最后生成可执行、可发布、可回读验证的旅行计划。
+
+## 核心原则
+
+1. 先完成目的地调研和地点库，再从地点库选择节点并规划行程。
+2. 将地点库作为景点、住宿、商场、餐厅和其他具体 POI 的唯一候选输入。
+3. 对每个有意义的选择保留可比较的理由；最终文档在 `Tips > 为什么这样安排` 中呈现理由，每日左右栏聚焦执行信息。
+4. 把官方与小红书优质 UGC 作为默认证据范围；先通过小红书点点建立多维短关键词检索矩阵与原帖发现链，再为每个已选择地点建立“单篇笔记 → 体验结论 → 地点 → 规划”的引用闭环。
+5. 天气、开放时间、价格、预约、交通和酒店权益等易变信息必须记录核验日期。
+6. 所有图片、来源、数据库、云文档创建状态和预订状态均须真实、可追溯、可回读。
+7. 标题浓缩目的地文化与本次真实旅程，从已核验素材和已排定体验中提炼独有意象。
+8. 发布前验证工作包，发布后回读平台产物。
+
+## 执行工作流
+
+### 1. 读取当前版本配置
+
+首先读取 [version.md](references/version.md) 和 [profile.md](references/profile.md)。将 profile 中的配置作为版本默认值，并以用户在当前请求中的明确要求为最高优先级。
+
+### 2. 建立旅行简报
+
+收集出发地、目的地、日期与弹性、同行人、交通、预算、体力节奏、必去/不去、饮食、无障碍与住宿偏好。
+
+- 需要住宿且 profile 没有已配置偏好时，规划前必须向用户确认酒店集团/常旅客计划、价格、房型和区位等会改变选择的信息。
+- 用户未指定输出平台时，按 profile 执行；通用版先说明飞书/Notion 阅读体验更好并请用户选择，取得选择后再创建对应外部文档。
+- 缺失信息会改变路线、住宿、预算或安全性时，向用户确认；其余可透明写为假设。
+
+### 3. 初始化 Provider 访问
+
+按 [profile.md](references/profile.md) 的 `Provider 访问` 初始化本次任务。
+
+1. 点点发现使用用户已登录的可控浏览器。先读取 [xiaohongshu-diandian.md](references/providers/xiaohongshu-diandian.md) 并执行 Chrome 运行时预检和普通页面烟雾测试，再从固定入口 `https://www.xiaohongshu.com/ai_chat` 进入；每轮提交一个“地点 + 单一意图”短关键词。点点导航停在 `about:blank` 时，自动通过同一 Chrome 的可见地址栏打开固定入口。
+2. 小红书原帖回读优先使用 Redbook CLI。先确定浏览器与 profile，引导用户在小红书网页完成登录，再执行 `redbook whoami --json --chrome-profile <profile>` 核对身份摘要；成功后使用 `search/read` 完成原帖发现与结构化回读。
+3. Redbook 会话尚未建立、需要验证或结构化回读暂不可用时，按 [xiaohongshu-browser.md](references/providers/xiaohongshu-browser.md) 控制已登录浏览器执行只读搜索、单篇阅读和快照。当前浏览器控制能力受阻时探测另一个已授权、已登录且可控的浏览器通道；需要用户登录或验证时保存队列并记录 `blocked_user_action`。
+4. 通用版探测 FlyAI CLI 与本地 Key 配置状态；需要 Key 时引导用户在本机终端完成官方配置，并用最小只读查询验收。用户本轮不配置时，记录 Provider 状态并使用其授权的其他来源继续收集机酒门票信息。
+5. 个人版存在私密运行时时，由随包脚本静默读取身份摘要并向 FlyAI 子进程注入 Key；凭证、Cookie 与完整身份数据留在本机私密边界内。
+
+### 4. 调研目的地并建立地点库
+
+读取 [research-sources.md](references/research-sources.md)、[planning-methodology.md](references/planning-methodology.md) 和 [database-schemas.md](references/database-schemas.md)。先读取 [xiaohongshu-diandian.md](references/providers/xiaohongshu-diandian.md)，基于旅行简报生成由“地点 + 单一意图”组成的多维短关键词检索矩阵，在已登录浏览器的 `https://www.xiaohongshu.com/ai_chat` 中逐个执行点点检索，保存结果快照、可追溯 claims 与召回原帖身份。再探测当前环境的小红书原帖 Provider；检测到 `redbook` 且 `whoami` 成功时，按 [xiaohongshu-redbook.md](references/providers/xiaohongshu-redbook.md) 将其作为首选结构化回读 Provider；否则按 [xiaohongshu-browser.md](references/providers/xiaohongshu-browser.md) 使用已登录浏览器回读。记录所有已探测 Provider 的契约版本、能力、时间与状态，并选择可用适配器逐篇读取原帖。
+
+1. 从旅行简报生成目的地全景、路线时段、住宿餐饮与交通后勤等多维短关键词，以 `searches[].query` 逐个执行点点检索，并保存可回读快照、claim 与召回原帖身份；空结果或无原帖时使用 `needs_refinement` 收窄关键词。
+2. 从官网、官方微信公众号与小红书调研景点、住宿、商场、美食及其他有价值地点。
+3. 当前环境存在 FlyAI 时，读取 [flyai.md](references/providers/flyai.md)，以只读 `search-flight`、`search-hotel` 和 `search-poi` 补充价格、库存线索、图片与预订落地页候选；profile 或用户指定万豪偏好、或本次明确需要万豪专项比较时，再使用 `search-marriott-hotel`。记录查询条件、时间、业务状态和原始快照。动态商品候选可高优先参与比价，政策事实仍以对应官方主体为准。
+4. 通过 Provider 逐篇读取点点召回与直接搜索发现的小红书原帖正文，记录作者、发布时间、旅行季节、推广判断和可执行结论；收藏板、搜索页和主页用于发现候选。Provider 证据同时记录稳定笔记身份、规范化链接、抓取时间、原始快照引用与字段路径。
+5. 为地点设置地区、分类、客观指标与主观体验标签，填写攻略、预约、停车和图片来源。
+6. 对每个已选择的非纯交通地点完成 UGC 覆盖：core 至少 2 篇独立作者笔记，standard 至少 1 篇独立作者笔记。每个目的地/独立游览 scope 至少有一条“claim → 召回原帖 → 逐篇证据 → 已选择 POI 应用”链，其他地点可由直接搜索原帖补足。
+7. 为 core 地点配置图片，并使全部已选择地点图片覆盖率达到 80%；逐图确认 POI 归属与发布范围，把候选图片落地为本地资产；空图片记录结构化例外。
+8. 点点出现纯页面控制或导航故障时，按适配器完成运行时预检、受支持恢复与同一 Chrome 可见地址栏降级；技术恢复期间保存研究队列，不要求用户代输关键词或复制回答。页面明确需要登录、验证码或安全认证，或所有原帖回读适配器都在等待这类账户操作时，将研究状态设为 `blocked_user_action`，请用户完成对应认证并继续官方调研。恢复访问后从已保存的研究队列继续。用户当次明确允许跳过点点时，在工作包中保留覆盖记录。
+9. 在 `research.status=complete` 后从调研合格的地点库进入正式排线。
+
+### 5. 建立单一事实源
+
+按 [work-packet-schema.md](references/work-packet-schema.md) 建立包含 `research` 与 `travel_inventory` 审计的 `work-packet v6`。先按已确认的授权状态与交付目标将图片下载到工作包目录，形成 `asset_ref + asset + publication_rights`，再验证这一份物化后的单一事实源：
+
+```bash
+python3 scripts/materialize_image_assets.py <work-packet.json> \
+  --output <materialized-work-packet.json> \
+  --rights-basis <已确认授权状态> \
+  --rights-note "<实际授权依据>" \
+  --scope <notion|feishu|markdown>
+python3 scripts/validate_trip_plan.py packet <materialized-work-packet.json>
+```
+
+多个交付目标分别追加 `--scope`。`source_url` 与原帖链接继续承担溯源；三端发布只消费经过字节校验的本地资产。完成工作包验证后进入发布。
+
+### 6. 从地点库规划行程
+
+按地理聚类、营业/预约窗口、天气、体力、用餐时间、住宿和返程边界排线。
+
+- 移动事件必须表达：什么时间、从哪里出发、什么交通方式、预计什么时间到哪里、做什么。
+- 原地活动可省略不适用的出发地、交通和到达时间，但必须有时间、地点和动作。
+- 一日三餐使用具体店名；行程开始前已结束的餐次不规划、不留空占位。
+- 当天时间线以真实最后事件收束；晚餐与其他用餐同为普通路线节点。结合营业、亮灯或演出时段、交通与回程、驾驶疲劳和体力，决定晚餐后安排夜景、亮灯景点、散步、演出、购物、夜宵、继续赶路或返回休息；每晚是否延伸由当日条件决定。
+- 为存在明确必要性的酒店或餐厅增加备选，并同时记录触发条件与原因。
+- 为真实存在的天气、交通、预约或客流风险设置带触发条件的 Plan B。
+
+天气读取 [weather-rules.md](references/weather-rules.md)，可使用：
+
+```bash
+python3 scripts/weather_lookup.py resolve --city <城市> [--province <省份>]
+python3 scripts/weather_lookup.py fetch --city <城市> --date <YYYY-MM-DD> [--province <省份>]
+```
+
+### 7. 写成固定母版
+
+读取 [document-style.md](references/document-style.md) 的诗意标题规则，从已调研的目的地典故/文化/地貌与已排定的核心体验中生成候选，选出“文化或地理锚点｜本次旅程画面”的定稿。然后将文档固定为：
+
+1. `行程规划`
+2. `Tips`
+3. `地点收集`
+4. `check List`
+5. `支出`
+
+每日使用 70/30 双栏。左栏呈现六要素时间线和执行备注；右栏依次呈现天气、入住和就餐。
+
+### 8. 渲染、发布与回读
+
+按目标平台读取 [platform-publishing.md](references/platform-publishing.md) 和 [database-schemas.md](references/database-schemas.md)。从同一工作包渲染：
+
+```bash
+python3 scripts/render_trip_plan.py <work-packet.json> --platform local --output <plan.md>
+python3 scripts/render_trip_plan.py <work-packet.json> --platform notion --output <notion-content.md>
+python3 scripts/render_trip_plan.py <work-packet.json> --platform feishu --output <feishu-content.xml>
+```
+
+- Notion：先验证 artifact，再生成确定性发布包；页面标题、正文及地点/支出原生数据库均逐项消费该发布包，图片由本地资产创建原生文件上传。
+- 飞书：每次旅行创建一个独立 Base，内含“地点收集”与“支出”两张表；图片由本地资产上传到附件字段并回读 `file_token`；稳定嵌入时使用原生 Base 引用块，链接降级时以同一 Base 的对应视图作为唯一数据入口。
+- 本地 Markdown：用表格和相对本地图片实现静态、可读的语义等价展示，并交付所引用的资产目录。
+
+```bash
+python3 scripts/validate_trip_plan.py document --platform notion --packet <work-packet.json> <notion-content.md>
+python3 scripts/notion_publish_bundle.py <work-packet.json> \
+  --artifact <notion-content.md> \
+  --output <notion-publish-bundle.json>
+```
+
+发布后保存主页 fetch、两个 database fetch 与全量 query 快照，使用 `scripts/validate_notion_live.py` 回读。验证器实际读取 Notion 托管图片并比对哈希、MIME、字节数与尺寸；飞书回读附件 token 并用当前身份下载或预览。相应平台门禁退出码为 `0` 时，文档进入完成交付状态。
+
+### 9. 验收
+
+读取 [quality-gates.md](references/quality-gates.md) 并运行：
+
+```bash
+python3 scripts/validate_trip_plan.py document --platform local <plan.md>
+python3 scripts/validate_trip_plan.py document --platform notion <notion-content.md>
+python3 scripts/validate_trip_plan.py document --platform feishu <feishu-content.xml>
+```
+
+Notion 线上产物再运行：
+
+```bash
+python3 scripts/validate_notion_live.py \
+  --bundle <notion-publish-bundle.json> \
+  --page-fetch <page-fetch.md-or-json> \
+  --places-fetch <places-fetch.json> \
+  --places-query <places-query.json> \
+  --expenses-fetch <expenses-fetch.json> \
+  --expenses-query <expenses-query.json> \
+  --output <notion-live-validation.json>
+```
+
+修复全部硬失败后交付。最终向用户报告产物链接/路径、关键假设、核验日期、待确认项和平台降级。
+
+## 资源导航
+
+- [profile.md](references/profile.md)：当前版本唯一的用户/交付偏好来源。
+- [version.md](references/version.md)：当前 Skill 语义版本与稳定触发身份。
+- [research-sources.md](references/research-sources.md)：官方、微信公众号、小红书、图片和证据质量。
+- [xiaohongshu-diandian.md](references/providers/xiaohongshu-diandian.md)：点点固定入口、多维短关键词检索、结果快照、召回原帖与证据链适配契约。
+- [xiaohongshu-redbook.md](references/providers/xiaohongshu-redbook.md)：Redbook 小红书 Provider 的只读契约、节流、断路与证据映射。
+- [xiaohongshu-browser.md](references/providers/xiaohongshu-browser.md)：已登录浏览器的点点/原帖页面路由、原帖回读、快照与审计契约。
+- [flyai.md](references/providers/flyai.md)：FlyAI 航班、酒店、万豪与 POI/门票的只读实时商品契约、动态性及归因边界。
+- [planning-methodology.md](references/planning-methodology.md)：地点池、决策账本与排线方法。
+- [work-packet-schema.md](references/work-packet-schema.md)：跨平台单一事实源。
+- [database-schemas.md](references/database-schemas.md)：地点库、支出库及平台字段映射。
+- [weather-rules.md](references/weather-rules.md)：中国天气网城市级天气与格式。
+- [document-style.md](references/document-style.md)：诗意标题、双栏日程和章节母版。
+- [platform-publishing.md](references/platform-publishing.md)：飞书、Notion 与本地发布。
+- [quality-gates.md](references/quality-gates.md)：硬失败、评分与人工审阅边界。

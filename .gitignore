@@ -1,0 +1,56 @@
+# macOS and editors
+.DS_Store
+._*
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+
+# Local environment and private runtime
+.env
+.env.*
+!.env.example
+private/
+**/private/
+**/runtime-profile.json
+**/*credential*.json
+**/*secret*.json
+**/*cookie*.json
+**/*auth*.json
+**/*token*.json
+*.pem
+*.key
+
+# Logs, generated output, caches, and temporary files
+*.log
+logs/
+**/logs/
+output/
+outputs/
+out/
+build/
+dist/
+cache/
+.cache/
+tmp/
+temp/
+*.tmp
+*.bak
+
+# Local research and provider snapshots
+/research/
+/snapshots/
+provider-output/

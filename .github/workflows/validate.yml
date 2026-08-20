@@ -1,0 +1,131 @@
+name: Validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.9", "3.12"]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Verify public release manifest and version markers
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          import json
+          import subprocess
+
+          root = Path.cwd()
+          manifest = json.loads((root / "release-manifest.json").read_text(encoding="utf-8"))
+          version = manifest["skill_version"]
+          expected = set(manifest["files"])
+          tracked = set(
+              subprocess.check_output(["git", "ls-files", "-z"])
+              .decode("utf-8")
+              .rstrip("\0")
+              .split("\0")
+          ) - {"release-manifest.json"}
+          if expected != tracked:
+              raise SystemExit(
+                  "release-manifest file set differs from Git: "
+                  f"missing={sorted(tracked - expected)}, extra={sorted(expected - tracked)}"
+              )
+          for relative, expected_digest in sorted(manifest["files"].items()):
+              actual = hashlib.sha256((root / relative).read_bytes()).hexdigest()
+              if actual != expected_digest:
+                  raise SystemExit(f"release-manifest hash mismatch: {relative}")
+
+          markers = {
+              "SKILL.md": f"Travel Plan Publisher v{version}",
+              "agents/openai.yaml": f"v{version}",
+              "references/profile.md": f"v{version}",
+              "references/version.md": f"v{version}",
+          }
+          for relative, marker in markers.items():
+              if marker not in (root / relative).read_text(encoding="utf-8"):
+                  raise SystemExit(f"version marker missing from {relative}: {marker}")
+          print(f"Public release manifest is complete and consistent for v{version}.")
+          PY
+
+      - name: Validate example work packet
+        run: python scripts/validate_trip_plan.py packet assets/work-packet-example.json
+
+      - name: Render and validate all document targets
+        shell: bash
+        run: |
+          set -euo pipefail
+          artifact_dir="${RUNNER_TEMP}/travel-plan-publisher-${{ matrix.python-version }}"
+          mkdir -p "${artifact_dir}"
+
+          python scripts/render_trip_plan.py assets/work-packet-example.json \
+            --platform local --output "${artifact_dir}/travel-plan.md"
+          python scripts/render_trip_plan.py assets/work-packet-example.json \
+            --platform notion --output "${artifact_dir}/notion-content.md"
+          python scripts/render_trip_plan.py assets/work-packet-example.json \
+            --platform feishu --output "${artifact_dir}/feishu-content.xml"
+
+          python scripts/validate_trip_plan.py document --platform local \
+            --packet assets/work-packet-example.json "${artifact_dir}/travel-plan.md"
+          python scripts/validate_trip_plan.py document --platform notion \
+            --packet assets/work-packet-example.json "${artifact_dir}/notion-content.md"
+          python scripts/validate_trip_plan.py document --platform feishu \
+            --packet assets/work-packet-example.json "${artifact_dir}/feishu-content.xml"
+
+      - name: Scan for common credential patterns
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+
+          patterns = {
+              "private key": re.compile(rb"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----"),
+              "GitHub token": re.compile(rb"(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{20,})"),
+              "AWS access key": re.compile(rb"AKIA[0-9A-Z]{16}"),
+              "sk-style API key": re.compile(rb"(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{20,}"),
+              "FlyAI environment key": re.compile(rb"FLYAI_API_KEY\s*=\s*['\"]?[A-Za-z0-9_-]{20,}"),
+              "assigned credential": re.compile(
+                  rb"(?i)['\"]?(?:api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|password)"
+                  rb"['\"]?\s*[:=]\s*['\"][A-Za-z0-9_./+=-]{16,}['\"]"
+              ),
+          }
+
+          findings = []
+          root = Path.cwd()
+          for path in sorted(root.rglob("*")):
+              if not path.is_file() or ".git" in path.parts:
+                  continue
+              data = path.read_bytes()
+              for label, pattern in patterns.items():
+                  if pattern.search(data):
+                      findings.append(f"{path.relative_to(root)}: {label}")
+
+          if findings:
+              print("Potential credentials detected:", file=sys.stderr)
+              for finding in findings:
+                  print(f"- {finding}", file=sys.stderr)
+              raise SystemExit(1)
+          print("No common credential patterns detected.")
+          PY

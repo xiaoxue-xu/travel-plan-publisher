@@ -1,0 +1,684 @@
+#!/usr/bin/env python3
+"""Deterministically render work-packet v6 for Markdown, Notion, or Feishu."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import tempfile
+from html import escape as html_escape
+from pathlib import Path
+from typing import Any, Iterable
+
+from weather_lookup import weather_emoji
+
+
+SECTION_ORDER = ["行程规划", "Tips", "地点收集", "check List", "支出"]
+MEAL_ORDER = {"breakfast": 10, "lunch": 20, "dinner": 30}
+MEAL_LABEL = {"breakfast": "早餐", "lunch": "午餐", "dinner": "晚餐"}
+CHECKLIST_GROUPS = [
+    ("important", "❗️ 重要"),
+    ("electronics", "📱 电子用品"),
+    ("daily", "🦷 日用品"),
+    ("clothing", "👕 衣物"),
+    ("medical", "💊 医药包"),
+    ("cosmetics", "💄 化妆品"),
+    ("bring", "📂 带去"),
+    ("take_home", "🧰 带走"),
+]
+CHECKLIST_ROWS = (
+    CHECKLIST_GROUPS[0:3],
+    CHECKLIST_GROUPS[3:6],
+    CHECKLIST_GROUPS[6:8],
+)
+YELLOW_BG = "#FFF4CC"
+BLUE_BG = "#E8F3FF"
+
+
+def load_packet(path: Path) -> dict[str, Any]:
+    with path.open(encoding="utf-8") as handle:
+        packet = json.load(handle)
+    if not isinstance(packet, dict):
+        raise ValueError("工作包顶层必须是 JSON object")
+    return packet
+
+
+def ordered(items: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    return sorted(items, key=lambda item: (item.get("sort_order", 10**9), str(item.get("id", ""))))
+
+
+def unique(values: Iterable[str]) -> list[str]:
+    seen: set[str] = set()
+    result: list[str] = []
+    for value in values:
+        if value and value not in seen:
+            seen.add(value)
+            result.append(value)
+    return result
+
+
+def _index(packet: dict[str, Any], section: str) -> dict[str, dict[str, Any]]:
+    if section == "places":
+        rows = packet.get("places_database", {}).get("records", [])
+    elif section == "cities":
+        rows = packet.get("cities", [])
+    elif section == "decisions":
+        rows = packet.get("decisions", [])
+    else:
+        rows = []
+    return {str(row.get("id")): row for row in rows if row.get("id")}
+
+
+def place_name(ref: str | None, places: dict[str, dict[str, Any]]) -> str:
+    if not ref:
+        return ""
+    return str(places.get(ref, {}).get("name") or ref)
+
+
+def day_date_label(day: dict[str, Any], position: int) -> str:
+    label = str(day.get("label") or "").strip()
+    date = str(day.get("date") or "").strip()
+    if re.fullmatch(r"\d{2}\.\d{2}", label):
+        return label
+    match = re.fullmatch(r"\d{4}-(\d{2})-(\d{2})", date)
+    if match:
+        return f"{match.group(1)}.{match.group(2)}"
+    return label or f"第{position}天"
+
+
+def render_event(event: dict[str, Any], places: dict[str, dict[str, Any]]) -> str:
+    start = str(event.get("start_time") or "").strip()
+    destination = str(event.get("destination") or "").strip()
+    if not destination and event.get("place_ref"):
+        destination = place_name(str(event["place_ref"]), places)
+    activity = str(event.get("activity") or "").strip()
+    if event.get("kind") == "transit":
+        origin = str(event.get("origin") or "").strip()
+        mode = str(event.get("transport_mode") or "").strip()
+        arrival = str(event.get("arrival_time") or "").strip()
+        offset = int(event.get("arrival_day_offset") or 0)
+        arrival_text = f"次日 {arrival}" if offset == 1 else arrival
+        text = f"{start} 从{origin}出发，{mode}，预计 {arrival_text} 到达{destination}，{activity}。"
+    else:
+        text = f"{start} 到达{destination}，{activity}。"
+    note = str(event.get("note") or "").strip()
+    if note:
+        text += f" 备注：{note}。"
+    return re.sub(r"。+", "。", text)
+
+
+def _city_display_name(
+    day: dict[str, Any],
+    city_id: str,
+    city: dict[str, Any],
+    observation: dict[str, Any] | None,
+) -> str:
+    day_labels = day.get("city_display_names", {})
+    if isinstance(day_labels, dict):
+        day_label = str(day_labels.get(city_id) or "").strip()
+        if day_label:
+            return day_label
+    if observation:
+        observation_label = str(observation.get("display_name") or "").strip()
+        if observation_label:
+            return observation_label
+    return str(
+        city.get("itinerary_label")
+        or city.get("display_name")
+        or city.get("name")
+        or city.get("weather_city_name")
+        or city_id
+    )
+
+
+def weather_text(day: dict[str, Any], cities: dict[str, dict[str, Any]]) -> str:
+    sequence = unique(str(value) for value in day.get("city_sequence", []))
+    weather = day.get("sidebar", {}).get("weather", {})
+    observations = {
+        str(item.get("city_id")): item for item in weather.get("observations", []) if item.get("city_id")
+    }
+    available = weather.get("status") == "available"
+    parts: list[str] = []
+    for city_id in sequence:
+        city = cities.get(city_id, {})
+        observation = observations.get(city_id)
+        name = _city_display_name(day, city_id, city, observation)
+        if available and observation:
+            emoji = weather_emoji(observation.get("condition"))
+            low = observation.get("low_c")
+            high = observation.get("high_c")
+            if low is not None and high is not None:
+                name += f"{emoji}{format_number(low)}℃~{format_number(high)}℃"
+        parts.append(name)
+    return "——".join(parts) or "未提供城市"
+
+
+def lodging_text(day: dict[str, Any], places: dict[str, dict[str, Any]]) -> str:
+    lodging = day.get("sidebar", {}).get("lodging", {})
+    if lodging.get("status") == "not_required":
+        return "无需住宿"
+    primary = place_name(lodging.get("place_ref"), places) or "待确认"
+    alternative = lodging.get("alternative")
+    if alternative:
+        alt = place_name(alternative.get("place_ref"), places)
+        trigger = str(alternative.get("trigger") or "").strip()
+        reason = str(alternative.get("reason") or "").strip()
+        primary += f"（{trigger}时选择{alt}，因为{reason}）"
+    return primary
+
+
+def meals_text(day: dict[str, Any], places: dict[str, dict[str, Any]]) -> list[str]:
+    meals = day.get("sidebar", {}).get("meals", [])
+    meals = sorted(
+        meals,
+        key=lambda item: (
+            MEAL_ORDER.get(str(item.get("meal_type")), 99),
+            item.get("sort_order", 10**9),
+            str(item.get("place_ref", "")),
+        ),
+    )
+    result: list[str] = []
+    for meal in meals:
+        meal_type = str(meal.get("meal_type") or "")
+        label = MEAL_LABEL.get(meal_type, meal_type or "就餐")
+        value = place_name(meal.get("place_ref"), places) or "待确认"
+        note = str(meal.get("note") or "").strip()
+        if note:
+            value += f"（{note}）"
+        alternative = meal.get("alternative")
+        if alternative:
+            alt = place_name(alternative.get("place_ref"), places)
+            trigger = str(alternative.get("trigger") or "").strip()
+            reason = str(alternative.get("reason") or "").strip()
+            value += f"；{trigger}时选择{alt}，因为{reason}"
+        result.append(f"{label}：{value}")
+    return result
+
+
+def format_number(value: Any) -> str:
+    if value is None or value == "":
+        return ""
+    if isinstance(value, bool):
+        return str(value)
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, float):
+        return f"{value:.2f}".rstrip("0").rstrip(".")
+    return str(value)
+
+
+def semantic_manifest(packet: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "schema_version": packet.get("schema_version"),
+        "title": packet.get("title"),
+        "days": [
+            {
+                "id": day.get("id"),
+                "date": day.get("date"),
+                "events": [event.get("id") for event in ordered(day.get("timeline", []))],
+                "cities": unique(str(city) for city in day.get("city_sequence", [])),
+                "lodging": day.get("sidebar", {}).get("lodging", {}).get("place_ref"),
+                "meals": [meal.get("place_ref") for meal in day.get("sidebar", {}).get("meals", [])],
+                "decisions": day.get("decision_ids", []),
+            }
+            for day in packet.get("days", [])
+        ],
+        "places": [
+            {
+                "id": row.get("id"),
+                "images": [
+                    {
+                        "asset_ref": image.get("asset_ref"),
+                        "sha256": (image.get("asset") or {}).get("sha256"),
+                    }
+                    for image in ordered(row.get("images", []))
+                ],
+            }
+            for row in ordered(packet.get("places_database", {}).get("records", []))
+        ],
+        "expenses": [
+            {
+                "id": row.get("id"),
+                "estimated": row.get("estimated_amount"),
+                "actual": row.get("actual_amount"),
+                "booking_url": row.get("booking_url"),
+            }
+            for row in ordered(packet.get("expenses_database", {}).get("records", []))
+        ],
+        "decisions": [row.get("id") for row in packet.get("decisions", [])],
+        "contingencies": [row.get("id") for row in packet.get("tips", {}).get("contingencies", [])],
+    }
+
+
+def semantic_hash(packet: dict[str, Any]) -> str:
+    payload = json.dumps(semantic_manifest(packet), ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _tips_blocks(packet: dict[str, Any]) -> list[tuple[str, list[str]]]:
+    tips = packet.get("tips", {})
+    decisions = _index(packet, "decisions")
+    days = {str(day.get("id")): day for day in packet.get("days", [])}
+    route = str(tips.get("route_summary") or tips.get("overall_route") or "").strip()
+    notes = [str(note).strip() for note in tips.get("notes", []) if str(note).strip()]
+    if not route and notes:
+        route, notes = notes[0], notes[1:]
+    blocks: list[tuple[str, list[str]]] = [("总体路线", [route or "按行程时间线执行。"])]
+
+    decision_lines: list[str] = []
+    decision_order = [str(value) for value in tips.get("decision_order", [])]
+    decision_order += [key for key in decisions if key not in decision_order]
+    for decision_id in decision_order:
+        decision = decisions.get(decision_id)
+        if not decision:
+            continue
+        day = days.get(str(decision.get("day_id")), {})
+        prefix = str(day.get("label") or day.get("date") or "全程")
+        reason = str(decision.get("reason") or "").rstrip("。；；; ")
+        text = f"{prefix} · {decision.get('decision', '')}：{reason}"
+        tradeoff = str(decision.get("tradeoff") or "").strip()
+        if tradeoff:
+            text += f"；取舍：{tradeoff.lstrip('；; ')}"
+        decision_lines.append(text)
+    blocks.append(("为什么这样安排", decision_lines or ["无需额外说明的规划者决策。"]))
+
+    reminders = notes + [str(value).strip() for value in tips.get("important_reminders", []) if str(value).strip()]
+    rechecks = [str(value).strip() for value in tips.get("recheck_items", []) if str(value).strip()]
+    blocks.append(("重要提醒", reminders or ["按预约与营业时间执行。"]))
+
+    contingencies: list[str] = []
+    for item in tips.get("contingencies", []):
+        trigger = str(item.get("trigger") or "").strip()
+        action = str(item.get("action") or "").strip()
+        reason = str(item.get("reason") or "").strip()
+        line = f"{trigger} → {action}"
+        if reason:
+            line += f"（{reason}）"
+        contingencies.append(line)
+    if contingencies:
+        blocks.append(("Plan B", contingencies))
+
+    checked_at = str(packet.get("sources_checked_at") or "未记录")
+    info = [f"信息核验日期：{checked_at}"] + [f"临行复核：{item}" for item in rechecks]
+    blocks.append(("信息核验", info))
+    return blocks
+
+
+def _notion_tips(packet: dict[str, Any]) -> list[str]:
+    lines = ['<callout icon="💡" color="yellow_bg">', "\t## Tips", ""]
+    for heading, values in _tips_blocks(packet):
+        lines.extend([f"\t### {heading}", ""])
+        if heading == "总体路线":
+            lines.extend([f"\t{values[0]}", ""])
+        else:
+            lines.extend([f"\t- {value}" for value in values] + [""])
+    lines.extend(["</callout>", ""])
+    return lines
+
+
+def _local_tips(packet: dict[str, Any]) -> list[str]:
+    lines = [
+        f'<section class="travel-tips" style="background-color:{YELLOW_BG}; padding:16px 18px; border-radius:8px;">',
+        "<h2>Tips</h2>",
+    ]
+    for heading, values in _tips_blocks(packet):
+        lines.append(f"<h3>{html_escape(heading)}</h3>")
+        if heading == "总体路线":
+            lines.append(f"<p>{html_escape(values[0])}</p>")
+        else:
+            lines.append("<ul>")
+            lines.extend(f"<li>{html_escape(value)}</li>" for value in values)
+            lines.append("</ul>")
+    lines.extend(["</section>", ""])
+    return lines
+
+
+def _markdown_places(packet: dict[str, Any]) -> list[str]:
+    database = packet.get("places_database", {})
+    policy = database.get("field_policy", {})
+    columns: list[tuple[str, str]] = [("地点", "name")]
+    if policy.get("region_enabled"):
+        columns.append(("地区", "region"))
+    columns.extend([('分类', "category"), ('标签', "tags"), ('备注/攻略', "guide_notes")])
+    if policy.get("reservation_enabled"):
+        columns.append(("预约情况", "reservation"))
+    columns.extend([('停车建议', "parking_advice"), ('图片', "images")])
+    lines = ["| " + " | ".join(label for label, _ in columns) + " |", "| " + " | ".join("---" for _ in columns) + " |"]
+    for row in ordered(database.get("records", [])):
+        values: list[str] = []
+        for _, field in columns:
+            value: Any = row.get(field)
+            if field == "tags":
+                value = "、".join(unique(str(tag) for tag in value or []))
+            elif field == "reservation":
+                reservation = value or {}
+                value = str(reservation.get("instruction") or "") if reservation.get("required") else "无需预约"
+            elif field == "images":
+                image_values = []
+                for image in sorted(
+                    value or [],
+                    key=lambda item: (item.get("sort_order", 10**9), str(item.get("asset_ref") or "")),
+                ):
+                    asset_ref = str(image.get("asset_ref") or "").strip()
+                    if asset_ref:
+                        caption = str(image.get("caption") or row.get("name") or "地点图片")
+                        caption = caption.replace("[", "").replace("]", "")
+                        image_values.append(f"![{caption}]({asset_ref})")
+                value = "<br>".join(item for item in image_values if item)
+            values.append(md_cell(format_number(value)))
+        lines.append("| " + " | ".join(values) + " |")
+    if len(lines) == 2:
+        lines.append("| " + " | ".join("" for _ in columns) + " |")
+    return lines
+
+
+def _markdown_expenses(packet: dict[str, Any]) -> list[str]:
+    database = packet.get("expenses_database", {})
+    currency = str(database.get("currency") or "CNY")
+    lines = [f">币种：{currency}", "", "| 项目 | 预估支出 | 实际支出 | 分类 | 创建人 | 状态 | 预订链接 |", "| --- | ---: | ---: | --- | --- | --- | --- |"]
+    for row in ordered(database.get("records", [])):
+        creator = row.get("creator", {})
+        if isinstance(creator, dict) and creator.get("kind") == "current_user":
+            creator_text = "当前用户"
+        else:
+            creator_text = str(creator.get("name") if isinstance(creator, dict) else creator or "")
+        values = [
+            row.get("item", ""),
+            format_number(row.get("estimated_amount")),
+            format_number(row.get("actual_amount")),
+            row.get("category", ""),
+            creator_text,
+            row.get("status", ""),
+            row.get("booking_url") or "",
+        ]
+        lines.append("| " + " | ".join(md_cell(str(value)) for value in values) + " |")
+    if len(lines) == 4:
+        lines.append("|  |  |  |  |  |  |  |")
+    return lines
+
+
+def md_cell(value: str) -> str:
+    return value.replace("|", "\\|").replace("\n", "<br>")
+
+
+def _checklist_note(packet: dict[str, Any]) -> str:
+    checklist = packet.get("checklist", {})
+    return str(
+        checklist.get("grouping_note")
+        or checklist.get("description")
+        or checklist.get("note")
+        or ""
+    ).strip()
+
+
+def _notion_checklist(packet: dict[str, Any]) -> list[str]:
+    checklist = packet.get("checklist", {})
+    lines: list[str] = []
+    note = _checklist_note(packet)
+    if note:
+        lines.extend([note, ""])
+    for row in CHECKLIST_ROWS:
+        lines.append("<columns>")
+        for index, (key, label) in enumerate(row):
+            ratio = "50" if len(row) == 2 else "33.34" if index == 2 else "33.33"
+            lines.extend([f'\t<column ratio="{ratio}">', f"\t\t### {label}"])
+            values = checklist.get(key, []) or [""]
+            lines.extend(f"\t\t- [ ] {value}" for value in values)
+            lines.append("\t</column>")
+        lines.extend(["</columns>", ""])
+    return lines
+
+
+def _local_checklist(packet: dict[str, Any]) -> list[str]:
+    checklist = packet.get("checklist", {})
+    lines: list[str] = []
+    note = _checklist_note(packet)
+    if note:
+        lines.append(f"<p>{html_escape(note)}</p>")
+    lines.append(
+        '<table class="travel-checklist" data-layout="3+3+2" '
+        'style="width:100%; table-layout:fixed; border-collapse:collapse;">'
+    )
+    for row_number, row in enumerate(CHECKLIST_ROWS, start=1):
+        lines.append(f'<tr data-checklist-row="{row_number}" data-columns="{len(row)}">')
+        for key, label in row:
+            lines.append('<td style="vertical-align:top; padding:10px; border:1px solid #E5E7EB;">')
+            lines.append(f"<strong>{html_escape(label)}</strong><br>")
+            for value in checklist.get(key, []) or [""]:
+                lines.append(
+                    '<label><input type="checkbox" disabled> '
+                    + html_escape(str(value))
+                    + "</label><br>"
+                )
+            lines.append("</td>")
+        lines.append("</tr>")
+    lines.extend(["</table>", ""])
+    return lines
+
+
+def render_local(packet: dict[str, Any]) -> str:
+    places = _index(packet, "places")
+    cities = _index(packet, "cities")
+    lines = [f"# {packet.get('title', '')}", "", "## 行程规划", ""]
+    for position, day in enumerate(packet.get("days", []), start=1):
+        day_id = str(day.get("id") or f"DAY{position:02d}")
+        lines.extend(
+            [
+                f"<!-- DAY_CARD_START:{day_id} -->",
+                f'<table class="travel-day-card" data-day="{html_escape(day_id, quote=True)}" '
+                'style="width:100%; table-layout:fixed; border-collapse:collapse;">',
+                '<colgroup><col style="width:70%;"><col style="width:30%;"></colgroup>',
+                "<tr>",
+                f'<th style="background-color:{YELLOW_BG}; text-align:left; padding:9px 12px;">'
+                f"{html_escape(day_date_label(day, position))}</th>",
+                f'<th style="background-color:{BLUE_BG}; text-align:left; padding:9px 12px;">'
+                f"{html_escape(weather_text(day, cities))}</th>",
+                "</tr>",
+                "<tr>",
+                '<td style="vertical-align:top; padding:10px 12px;">',
+                f"<!-- TIMELINE_START:{day_id} -->",
+            ]
+        )
+        for event in ordered(day.get("timeline", [])):
+            lines.append(f"<p>{html_escape(render_event(event, places))}</p>")
+        lines.extend(
+            [
+                f"<!-- TIMELINE_END:{day_id} -->",
+                "</td>",
+                '<td style="vertical-align:top; padding:10px 12px;">',
+                f"<!-- SIDEBAR_START:{day_id} -->",
+                f"<p>入住：{html_escape(lodging_text(day, places))}</p>",
+            ]
+        )
+        lines.extend(f"<p>{html_escape(meal)}</p>" for meal in meals_text(day, places))
+        lines.extend(
+            [
+                f"<!-- SIDEBAR_END:{day_id} -->",
+                "</td>",
+                "</tr>",
+                "</table>",
+                f"<!-- DAY_CARD_END:{day_id} -->",
+                "",
+            ]
+        )
+    lines.extend(_local_tips(packet))
+    lines.extend(["## 地点收集", "", "<!-- PLACE_DATABASE_LOCAL -->"] + _markdown_places(packet) + [""])
+    lines.extend(["## check List", ""] + _local_checklist(packet))
+    lines.extend(["## 支出", "", "<!-- EXPENSE_DATABASE_LOCAL -->"] + _markdown_expenses(packet) + [""])
+    lines.append(f"<!-- TRAVEL_SEMANTIC_SHA256:{semantic_hash(packet)} -->")
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def _notion_day(day: dict[str, Any], position: int, places: dict[str, Any], cities: dict[str, Any]) -> list[str]:
+    lines = [
+        "<columns>",
+        '\t<column ratio="70">',
+        f'\t\t### {day_date_label(day, position)} {{color="yellow_bg"}}',
+        "",
+    ]
+    for event in ordered(day.get("timeline", [])):
+        lines.append(f"\t\t- {render_event(event, places)}")
+    lines.extend(
+        [
+            "\t</column>",
+            '\t<column ratio="30">',
+            f'\t\t### {weather_text(day, cities)} {{color="blue_bg"}}',
+            "",
+            f"\t\t入住：{lodging_text(day, places)}",
+            "",
+        ]
+    )
+    lines.extend(f"\t\t{meal}" for meal in meals_text(day, places))
+    lines.extend(["\t</column>", "</columns>", ""])
+    return lines
+
+
+def render_notion(packet: dict[str, Any]) -> str:
+    places = _index(packet, "places")
+    cities = _index(packet, "cities")
+    lines = [f"# {packet.get('title', '')}", "", "## 行程规划", ""]
+    for position, day in enumerate(packet.get("days", []), start=1):
+        lines.extend(_notion_day(day, position, places, cities))
+    lines.extend(_notion_tips(packet))
+    resources = packet.get("platform_resources", {}).get("notion", {})
+    lines.extend(["## 地点收集", ""])
+    if resources.get("place_database_url"):
+        lines.extend([f"[打开地点画廊数据库]({resources['place_database_url']})", ""])
+    else:
+        lines.extend([">发布阶段在此创建地点画廊数据库；不复制静态表格。", ""])
+    lines.extend(["## check List", ""] + _notion_checklist(packet))
+    lines.extend(["## 支出", ""])
+    if resources.get("expense_database_url"):
+        lines.extend([f"[打开支出表格数据库]({resources['expense_database_url']})", ""])
+    else:
+        lines.extend([">发布阶段在此创建支出表格数据库；不复制静态表格。", ""])
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def _xml_text(tag: str, text: str, **attrs: str) -> str:
+    attr_text = "".join(f' {key.replace("_", "-")}="{html_escape(str(value), quote=True)}"' for key, value in attrs.items())
+    return f"<{tag}{attr_text}>{html_escape(text)}</{tag}>"
+
+
+def _feishu_checklist(packet: dict[str, Any]) -> list[str]:
+    checklist = packet.get("checklist", {})
+    lines: list[str] = []
+    note = _checklist_note(packet)
+    if note:
+        lines.append("  " + _xml_text("paragraph", note))
+    for row_number, row in enumerate(CHECKLIST_ROWS, start=1):
+        lines.append(f'  <grid columns="{len(row)}" data-checklist-row="{row_number}">')
+        for key, label in row:
+            lines.append("    <column>")
+            lines.append("      " + _xml_text("heading", label, level="3"))
+            for item in checklist.get(key, []) or [""]:
+                lines.append("      " + _xml_text("checkbox", str(item), checked="false"))
+            lines.append("    </column>")
+        lines.append("  </grid>")
+    return lines
+
+
+def render_feishu(packet: dict[str, Any]) -> str:
+    places = _index(packet, "places")
+    cities = _index(packet, "cities")
+    resources = packet.get("platform_resources", {}).get("feishu", {})
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>', '<doc data-template="travel-plan-v2">', "  " + _xml_text("heading", str(packet.get("title") or ""), level="1"), "  " + _xml_text("heading", "行程规划", level="2")]
+    for position, day in enumerate(packet.get("days", []), start=1):
+        day_id = str(day.get("id") or f"DAY{position:02d}")
+        lines.extend(
+            [
+                f'  <grid columns="7,3" data-day="{html_escape(day_id, quote=True)}">',
+                f'    <column data-zone="timeline" data-day="{html_escape(day_id, quote=True)}">',
+                "      " + _xml_text(
+                    "heading",
+                    day_date_label(day, position),
+                    level="3",
+                    background_color="light-yellow",
+                ),
+            ]
+        )
+        for event in ordered(day.get("timeline", [])):
+            lines.append("      " + _xml_text("paragraph", render_event(event, places), event_id=str(event.get("id") or "")))
+        lines.extend(
+            [
+                "    </column>",
+                f'    <column data-zone="sidebar" data-day="{html_escape(day_id, quote=True)}">',
+                "      " + _xml_text(
+                    "heading",
+                    weather_text(day, cities),
+                    level="3",
+                    background_color="light-blue",
+                ),
+                "      " + _xml_text("paragraph", f"入住：{lodging_text(day, places)}"),
+            ]
+        )
+        for meal in meals_text(day, places):
+            lines.append("      " + _xml_text("paragraph", meal))
+        lines.extend(["    </column>", "  </grid>"])
+
+    lines.append('  <callout emoji="💡" background-color="light-yellow" border-color="yellow">')
+    lines.append("    " + _xml_text("heading", "Tips", level="2"))
+    for heading, values in _tips_blocks(packet):
+        lines.append("    " + _xml_text("heading", heading, level="3"))
+        for value in values:
+            tag = "paragraph" if heading == "总体路线" else "bullet"
+            lines.append("    " + _xml_text(tag, value))
+    lines.append("  </callout>")
+
+    lines.append("  " + _xml_text("heading", "地点收集", level="2"))
+    place_url = resources.get("place_view_url") or resources.get("base_url")
+    if place_url:
+        lines.append("  " + _xml_text("a", "打开地点收集画廊视图", href=str(place_url), data_resource="place-base-view"))
+    else:
+        lines.append("  " + _xml_text("paragraph", "发布阶段在此插入本次旅行 Base 的地点收集画廊视图链接；不复制静态表格。", data_publish_marker="FEISHU_PLACE_BASE_VIEW"))
+    lines.append("  " + _xml_text("heading", "check List", level="2"))
+    lines.extend(_feishu_checklist(packet))
+    lines.append("  " + _xml_text("heading", "支出", level="2"))
+    expense_url = resources.get("expense_view_url") or resources.get("base_url")
+    if expense_url:
+        lines.append("  " + _xml_text("a", "打开支出表格视图", href=str(expense_url), data_resource="expense-base-view"))
+    else:
+        lines.append("  " + _xml_text("paragraph", "发布阶段在此插入同一 Base 的支出表格视图链接；不复制静态表格。", data_publish_marker="FEISHU_EXPENSE_BASE_VIEW"))
+    lines.append("  " + _xml_text("meta", semantic_hash(packet), name="travel-semantic-sha256"))
+    lines.append("</doc>")
+    return "\n".join(lines) + "\n"
+
+
+def render(packet: dict[str, Any], platform: str) -> str:
+    if platform == "local":
+        return render_local(packet)
+    if platform == "notion":
+        return render_notion(packet)
+    if platform == "feishu":
+        return render_feishu(packet)
+    raise ValueError(f"不支持的平台：{platform}")
+
+
+def write_atomic(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False) as handle:
+        handle.write(content)
+        temporary = Path(handle.name)
+    temporary.replace(path)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="从 work-packet v6 渲染旅行文档")
+    parser.add_argument("packet", type=Path)
+    parser.add_argument("--platform", choices=("local", "notion", "feishu"), required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    packet = load_packet(args.packet)
+    write_atomic(args.output, render(packet, args.platform))
+    print(str(args.output))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
