@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate travel work-packet v6 and deterministic platform renderings."""
+"""Validate travel work-packet v6.0/v6.1 and deterministic platform renderings."""
 
 from __future__ import annotations
 
@@ -55,6 +55,31 @@ WEATHER_STATUSES = {
 ALLOWED_CHANNELS = {"website", "wechat", "xiaohongshu", "flyai"}
 ALLOWED_SOURCE_TYPES = {"official", "ugc", "commercial_inventory"}
 ALLOWED_EXPENSE_STATUS = {"待办", "已完成"}
+SUPPORTED_PACKET_VERSIONS = {"6.0", "6.1"}
+PREFERENCE_SNAPSHOT_STATUSES = {"not_configured", "loaded", "unavailable"}
+PREFERENCE_SOURCES = {"current_request", "user_document", "profile_default"}
+PREFERENCE_PACKET_FORBIDDEN_KEYS = {
+    "api_key",
+    "candidate",
+    "candidates",
+    "canonical",
+    "canonical_pointer",
+    "cookie",
+    "display_url",
+    "password",
+    "preference_document",
+    "preferences",
+    "raw_conversation",
+    "registry",
+    "registry_path",
+    "resource_id",
+    "token",
+    "transcript",
+}
+PRIVATE_LOCATION_RE = re.compile(
+    r"(?:^|\s)(?:/(?:Users|home)/[^\s]+|[A-Za-z]:\\Users\\[^\s]+|https?://\S+)",
+    re.I,
+)
 MEAL_TYPES = {"breakfast", "lunch", "dinner"}
 RESEARCH_TIERS = {"core", "standard", "transport_only"}
 PURE_TRANSPORT_CATEGORIES = {"交通", "交通枢纽", "机场", "车站", "港口", "高速入口"}
@@ -693,7 +718,10 @@ def _validate_profile(packet: dict[str, Any], report: Report) -> None:
     if intake.get("status") != "ready":
         report.error("intake.status", "发布前必须是 ready")
     lodging_status = intake.get("lodging_preference_status")
-    if lodging_status not in {"provided", "profile_default", "not_applicable", "needs_user_input"}:
+    allowed_lodging_statuses = {"provided", "profile_default", "not_applicable", "needs_user_input"}
+    if packet.get("schema_version") == "6.1":
+        allowed_lodging_statuses.add("user_document")
+    if lodging_status not in allowed_lodging_statuses:
         report.error("intake.lodging_preference_status", "枚举值无效")
     if intake.get("lodging_required") and lodging_status == "needs_user_input":
         report.error("intake.lodging_preference_status", "需要住宿时必须先获得住宿偏好")
@@ -701,6 +729,119 @@ def _validate_profile(packet: dict[str, Any], report: Report) -> None:
         report.error("intake.lodging_preference_status", "需要住宿时不能为 not_applicable")
     if intake.get("status") == "ready" and not targets:
         report.error("profile.output_policy.targets", "发布前必须已解析至少一个交付目标")
+
+    if packet.get("schema_version") != "6.1":
+        return
+
+    snapshot = _require_object(profile.get("preference_snapshot"), "profile.preference_snapshot", report)
+    allowed_snapshot_keys = {
+        "status",
+        "profile_id",
+        "revision",
+        "loaded_at",
+        "applied_preference_ids",
+    }
+    unexpected_snapshot_keys = sorted(set(snapshot) - allowed_snapshot_keys)
+    for key in unexpected_snapshot_keys:
+        report.error(
+            f"profile.preference_snapshot.{key}",
+            "工作包快照只保存不透明标识、修订号、载入时间与已应用偏好 ID",
+        )
+    status = snapshot.get("status")
+    if status not in PREFERENCE_SNAPSHOT_STATUSES:
+        report.error("profile.preference_snapshot.status", "枚举值无效")
+    applied_ids = _require_list(
+        snapshot.get("applied_preference_ids"),
+        "profile.preference_snapshot.applied_preference_ids",
+        report,
+    )
+    seen_applied_ids: set[str] = set()
+    for position, preference_id in enumerate(applied_ids):
+        location = f"profile.preference_snapshot.applied_preference_ids[{position}]"
+        if not _nonempty(preference_id):
+            report.error(location, "必须是非空偏好 ID")
+        elif preference_id in seen_applied_ids:
+            report.error(location, f"重复偏好 ID: {preference_id}")
+        else:
+            seen_applied_ids.add(preference_id)
+
+    profile_id = snapshot.get("profile_id")
+    revision = snapshot.get("revision")
+    loaded_at = snapshot.get("loaded_at")
+    if status == "loaded":
+        if not _nonempty(profile_id):
+            report.error("profile.preference_snapshot.profile_id", "loaded 状态必须保存不透明 profile_id")
+        if not isinstance(revision, int) or isinstance(revision, bool) or revision < 1:
+            report.error("profile.preference_snapshot.revision", "loaded 状态必须保存正整数修订号")
+        _parse_datetime(loaded_at, "profile.preference_snapshot.loaded_at", report)
+    elif status in {"not_configured", "unavailable"}:
+        if profile_id is not None or revision is not None or loaded_at is not None:
+            report.error(
+                "profile.preference_snapshot",
+                f"{status} 状态下 profile_id、revision 与 loaded_at 必须为 null",
+            )
+        if applied_ids:
+            report.error(
+                "profile.preference_snapshot.applied_preference_ids",
+                f"{status} 状态下不应有已应用偏好 ID",
+            )
+
+    resolved = _require_object(profile.get("resolved_preferences"), "profile.resolved_preferences", report)
+
+    def reject_private_profile_content(value: Any, location: str) -> None:
+        if isinstance(value, dict):
+            for key, child in value.items():
+                normalized_key = str(key).strip().casefold().replace("-", "_")
+                child_location = f"{location}.{key}"
+                if normalized_key in PREFERENCE_PACKET_FORBIDDEN_KEYS:
+                    report.error(
+                        child_location,
+                        "工作包只保存本次生效偏好，不保存完整档案、canonical 指针、未确认候选或凭证",
+                    )
+                reject_private_profile_content(child, child_location)
+        elif isinstance(value, list):
+            for position, child in enumerate(value):
+                reject_private_profile_content(child, f"{location}[{position}]")
+        elif isinstance(value, str) and PRIVATE_LOCATION_RE.search(value):
+            report.error(
+                location,
+                "工作包偏好不保存云文档 URL 或本机绝对路径",
+            )
+
+    reject_private_profile_content(resolved, "profile.resolved_preferences")
+    referenced_ids: set[str] = set()
+    for category, raw_value in resolved.items():
+        location = f"profile.resolved_preferences.{category}"
+        value = _require_object(raw_value, location, report)
+        source = value.get("source")
+        if source not in PREFERENCE_SOURCES:
+            report.error(f"{location}.source", "只能是 current_request / user_document / profile_default")
+        preference_ids = _require_list(value.get("preference_ids"), f"{location}.preference_ids", report)
+        for position, preference_id in enumerate(preference_ids):
+            id_location = f"{location}.preference_ids[{position}]"
+            if not _nonempty(preference_id):
+                report.error(id_location, "必须是非空偏好 ID")
+                continue
+            referenced_ids.add(preference_id)
+        if source == "user_document":
+            if status != "loaded":
+                report.error(location, "来自 user_document 的偏好必须对应 loaded 快照")
+            if not preference_ids:
+                report.error(f"{location}.preference_ids", "来自 user_document 时必须引用已确认偏好 ID")
+            unknown_ids = sorted(set(preference_ids) - seen_applied_ids)
+            for preference_id in unknown_ids:
+                report.error(id_location if len(preference_ids) == 1 else f"{location}.preference_ids", f"未在快照中声明已应用: {preference_id}")
+        elif preference_ids:
+            report.error(
+                f"{location}.preference_ids",
+                f"{source or '未知'} 来源不引用长期偏好 ID",
+            )
+    orphaned_ids = sorted(seen_applied_ids - referenced_ids)
+    for preference_id in orphaned_ids:
+        report.error(
+            "profile.preference_snapshot.applied_preference_ids",
+            f"已应用偏好 ID 未在 resolved_preferences 中使用: {preference_id}",
+        )
 
 
 def _validate_workflow(packet: dict[str, Any], report: Report) -> None:
@@ -3248,8 +3389,8 @@ def validate_packet(
     for field_name in TOP_LEVEL_FIELDS:
         if field_name not in packet:
             report.error(field_name, "缺少顶层字段")
-    if packet.get("schema_version") != "6.0":
-        report.error("schema_version", "必须是 6.0")
+    if packet.get("schema_version") not in SUPPORTED_PACKET_VERSIONS:
+        report.error("schema_version", "必须是 6.0 或 6.1")
     if not _nonempty(packet.get("title")):
         report.error("title", "必须在规划完成后生成诗意标题")
     else:

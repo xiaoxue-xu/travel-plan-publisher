@@ -61,7 +61,7 @@ flyai config set FLYAI_API_KEY "your-key"
 
 通用版先以只返回 `configured / unconfigured` 的方式探测本地配置状态。尚未配置时，引导用户在 FlyAI Console 取得自己的 Key，并在其本机终端执行上述官方命令；配置完成后运行一条最小只读查询，确认 CLI、Node 运行时与认证链可用。Key 在本地终端输入，无需发送到对话中。
 
-使用者通过 FlyAI 官方 CLI 或自己的本地凭证管理方式配置 Key。凭证只对当前查询进程可见，不写入 Skill、工作包、发布包、构建清单、日志或备份。
+配置了个人私密运行时的 profile 从安装实例 `private/runtime-profile.json` 静默读取 Key，并只向当前 FlyAI 查询子进程注入 `FLYAI_API_KEY`。私密运行时权限固定为 `0600`，升级时由安装器迁移到新实例，构建包、构建清单和备份均不携带该文件。
 
 FlyAI 当前未配置、无可用 Key 或查询链暂不可用时，记录 Provider 状态与原因，继续使用官网、官方微信公众号、合格小红书 UGC，以及用户当次授权的其他机酒门票来源。此时 FlyAI 专属价格、商品图片、推广落地页与支出预订链接保持空值。
 

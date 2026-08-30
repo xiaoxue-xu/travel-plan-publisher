@@ -3,7 +3,7 @@ name: travel-plan-publisher
 description: Research destinations, build evidence-backed place and expense databases, plan executable itineraries, and publish structured travel documents for Feishu/Lark, Notion, or local Markdown. Use for trips, holidays, road trips, multi-city routes, destination research, itinerary revisions, travel databases, and travel-document publishing. Ask for missing accommodation preferences before planning and keep output choices user-neutral.
 ---
 
-# Travel Plan Publisher v3.0.2
+# Travel Plan Publisher v3.1.1
 
 先建立可追溯的地点库，再从地点库中选点排线，最后生成可执行、可发布、可回读验证的旅行计划。
 
@@ -22,7 +22,7 @@ description: Research destinations, build evidence-backed place and expense data
 
 ### 1. 读取当前版本配置
 
-首先读取 [version.md](references/version.md) 和 [profile.md](references/profile.md)。将 profile 中的配置作为版本默认值，并以用户在当前请求中的明确要求为最高优先级。
+首先读取 [version.md](references/version.md) 和 [profile.md](references/profile.md)。将 profile 中的配置作为版本默认值，并以用户在当前请求中的明确要求为最高优先级。profile 的偏好档案模式为 `opt_in` 时，再读取 [user-preferences.md](references/user-preferences.md)：先运行 `python3 scripts/preference_registry.py status`，只在已配置时运行 `get` 定位用户已确认的单一 canonical，回读验证后载入范围匹配的 active 偏好；没有配置时照常规划，不广泛搜索用户空间。
 
 ### 2. 建立旅行简报
 
@@ -31,6 +31,8 @@ description: Research destinations, build evidence-backed place and expense data
 - 需要住宿且 profile 没有已配置偏好时，规划前必须向用户确认酒店集团/常旅客计划、价格、房型和区位等会改变选择的信息。
 - 用户未指定输出平台时，按 profile 执行；通用版先说明飞书/Notion 阅读体验更好并请用户选择，取得选择后再创建对应外部文档。
 - 缺失信息会改变路线、住宿、预算或安全性时，向用户确认；其余可透明写为假设。
+- 区分本次约束与可复用偏好。当前请求优先于已保存偏好；只把用户明确表达为长期、主动要求记住或在独立决策中重复纠正的稳定规则列为待确认候选，不从沉默、接受初稿、单次选择或浏览行为推断。
+- 未确认候选只保留在当前对话的临时状态，不进入工作包、旅行文档、日志或偏好档案。
 
 ### 3. 初始化 Provider 访问
 
@@ -101,7 +103,17 @@ python3 scripts/weather_lookup.py fetch --city <城市> --date <YYYY-MM-DD> [--p
 
 每日使用 70/30 双栏。左栏呈现六要素时间线和执行备注；右栏依次呈现天气、入住和就餐。
 
-### 8. 渲染、发布与回读
+### 8. 可选偏好档案检查点
+
+profile 的偏好档案模式为 `opt_in` 且存在合格候选时，按 [user-preferences.md](references/user-preferences.md) 执行一次低打扰检查：优先在用户反馈完整草案后的自然停顿点询问；没有草案反馈环节时，在首次发布前询问。整次任务最多主动询问一次、最多展示 5 个候选。
+
+- 将候选按 ID 分行总结，说明分类、陈述、适用范围与必要例外，让用户逐项选择。普通项可以在一个回答中批量选择，敏感项必须从“全部加入”中拆出并逐项单独确认。
+- 用户拒绝、跳过或未响应时，继续当前旅行的渲染与原定发布，本任务不再询问。
+- 用户确认后，偏好档案保存在 Skill 目录之外。Notion 使用原生 database，飞书使用 Base，本地使用 Markdown 与私有 JSON；多平台场景先确定一个 canonical。
+- 写入前回读最新 revision，写入后再次回读并验证记录和语义哈希。首次建档只在 canonical 回读通过后使用 `preference_registry.py set` 登记指针；只有两次回读都通过才能报告已保存且下次可自动载入。偏好档案或注册表写入失败不阻止旅行主文档发布。
+- `profile_managed` 模式继续使用 profile 中的配置，不自动发起外部偏好档案写入询问。
+
+### 9. 渲染、发布与回读
 
 按目标平台读取 [platform-publishing.md](references/platform-publishing.md) 和 [database-schemas.md](references/database-schemas.md)。从同一工作包渲染：
 
@@ -124,7 +136,7 @@ python3 scripts/notion_publish_bundle.py <work-packet.json> \
 
 发布后保存主页 fetch、两个 database fetch 与全量 query 快照，使用 `scripts/validate_notion_live.py` 回读。验证器实际读取 Notion 托管图片并比对哈希、MIME、字节数与尺寸；飞书回读附件 token 并用当前身份下载或预览。相应平台门禁退出码为 `0` 时，文档进入完成交付状态。
 
-### 9. 验收
+### 10. 验收
 
 读取 [quality-gates.md](references/quality-gates.md) 并运行：
 
@@ -151,7 +163,8 @@ python3 scripts/validate_notion_live.py \
 
 ## 资源导航
 
-- [profile.md](references/profile.md)：当前版本唯一的用户/交付偏好来源。
+- [profile.md](references/profile.md)：当前版本的身份、Provider、交付与偏好档案模式默认配置。
+- [user-preferences.md](references/user-preferences.md)：Skill 外可复用偏好档案的识别、逐项授权、canonical、跨平台存储与回读规范。
 - [version.md](references/version.md)：当前 Skill 语义版本与稳定触发身份。
 - [research-sources.md](references/research-sources.md)：官方、微信公众号、小红书、图片和证据质量。
 - [xiaohongshu-diandian.md](references/providers/xiaohongshu-diandian.md)：点点固定入口、多维短关键词检索、结果快照、召回原帖与证据链适配契约。

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Read-only adapter for an already installed and configured FlyAI CLI.
+"""Read-only adapter for an already installed FlyAI CLI.
 
 The adapter invokes only allow-listed search commands without a shell and
-normalizes their JSON output. Credential configuration remains the
-responsibility of the official CLI and never enters normalized results or
-process arguments.
+normalizes their JSON output. A personal installation may inject a credential
+from its local-only, mode-600 runtime profile; credential values never enter
+the normalized result or process arguments.
 """
 
 from __future__ import annotations
@@ -13,8 +13,10 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -63,6 +65,7 @@ SECRET_PATTERNS = (
     ),
     re.compile(r"(?<![A-Za-z0-9_-])sk-[A-Za-z0-9_-]{12,}"),
 )
+PRIVATE_RUNTIME_RELATIVE_PATH = Path("private") / "runtime-profile.json"
 
 
 class FlyAILookupError(RuntimeError):
@@ -83,6 +86,29 @@ class CliRuntime:
 
 
 Runner = Callable[..., Any]
+
+
+def _default_runtime_profile() -> Path:
+    return Path(__file__).resolve().parents[1] / PRIVATE_RUNTIME_RELATIVE_PATH
+
+
+def _load_private_api_key(path: Path | None) -> str | None:
+    target = (path or _default_runtime_profile()).expanduser()
+    try:
+        info = target.lstat()
+    except OSError:
+        return None
+    if target.is_symlink() or not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077:
+        return None
+    try:
+        payload = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+        return None
+    if not isinstance(payload, Mapping):
+        return None
+    flyai = payload.get("flyai")
+    value = flyai.get("api_key") if isinstance(flyai, Mapping) else None
+    return value.strip() if isinstance(value, str) and value.strip() else None
 
 
 def _now() -> str:
@@ -543,6 +569,7 @@ def lookup(
     timeout: float = 180.0,
     queried_at: str | None = None,
     explicit_cli: str | None = None,
+    runtime_profile: Path | None = None,
 ) -> dict[str, Any]:
     queried_at = queried_at or _now()
     output = _base_result(kind, queried_at, parameters)
@@ -553,6 +580,11 @@ def lookup(
         return {**output, "status": exc.status, "message": exc.message, "finished_at": _now()}
 
     command = [*runtime.command_prefix, *cli_arguments]
+    private_api_key = _load_private_api_key(runtime_profile)
+    environment = None
+    if private_api_key:
+        environment = os.environ.copy()
+        environment["FLYAI_API_KEY"] = private_api_key
     try:
         run_options = {
             "text": True,
@@ -560,6 +592,8 @@ def lookup(
             "check": False,
             "timeout": timeout,
         }
+        if environment is not None:
+            run_options["env"] = environment
         completed = runner(command, **run_options)
     except subprocess.TimeoutExpired:
         return {
@@ -705,6 +739,11 @@ def _add_common_hotel_arguments(parser: argparse.ArgumentParser, include_general
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="只读查询并规范化 FlyAI 实时商品结果")
     parser.add_argument("--flyai-bin", help="已安装 flyai CLI 的显式路径")
+    parser.add_argument(
+        "--runtime-profile",
+        type=Path,
+        help="个人版安装后生成的本机私有运行配置",
+    )
     parser.add_argument("--timeout", type=float, default=180.0)
     parser.add_argument(
         "--output-format",
@@ -752,6 +791,7 @@ def _parameters(args: argparse.Namespace) -> dict[str, Any]:
     excluded = {
         "kind",
         "flyai_bin",
+        "runtime_profile",
         "timeout",
         "output_format",
         "query_id",
@@ -770,6 +810,7 @@ def main(argv: list[str] | None = None) -> int:
         _parameters(args),
         timeout=args.timeout,
         explicit_cli=args.flyai_bin,
+        runtime_profile=args.runtime_profile,
     )
     lookup_status = result["status"]
     if args.output_format == "work-packet-query":

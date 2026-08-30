@@ -71,6 +71,16 @@ jobs:
       - name: Validate example work packet
         run: python scripts/validate_trip_plan.py packet assets/work-packet-example.json
 
+      - name: Validate preference tooling without user data
+        shell: bash
+        run: |
+          python -m py_compile \
+            scripts/preference_registry.py \
+            scripts/validate_user_preferences.py
+          python scripts/preference_registry.py \
+            --registry "${RUNNER_TEMP}/travel-plan-preference-registry.json" \
+            status
+
       - name: Render and validate all document targets
         shell: bash
         run: |

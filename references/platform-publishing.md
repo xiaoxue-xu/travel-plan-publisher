@@ -134,3 +134,13 @@ python3 scripts/validate_notion_live.py \
 - 地点与支出数据库字段、记录和状态一致。
 - 图片原始来源、本地资产哈希/MIME/尺寸、授权范围、核验日期、假设和待确认项一致。云端图片的回读类型为原生附件且实际可见。
 - 模板占位符、问号餐厅、空链接和伪造数据库均为硬失败。
+
+## 7. 可复用偏好档案
+
+偏好档案是旅行成品之外的独立私有资源，按 [user-preferences.md](user-preferences.md) 管理。只有 `opt_in` 模式、存在合格候选且用户逐项同意时才创建或更新；用户拒绝、跳过、未响应或保存失败均不阻止本节之前的旅行发布流程。
+
+- 一个档案只选择一个 canonical；多平台镜像需要用户明确选择，并以同一 `profile_id + revision + semantic_hash` 回读验收。
+- Notion 使用独立私有页面和原生 database；飞书使用独立 Base；本地使用私有 JSON canonical 与同目录 Markdown 可读视图。所有资源位于 Skill、公开仓库、发布包和单次旅行目录之外。
+- 写入前回读最新 revision，写入后回读原生资源并导出规范化 JSON，运行 `python3 scripts/validate_user_preferences.py validate <travel-preferences.json> --pretty`。只有验证退出码为 `0` 时才能报告保存完成。
+- 首次创建 canonical 时，在上述回读通过后运行 `python3 scripts/preference_registry.py set --platform <platform> --resource-id <resource-id> --profile-id <profile-id> [--display-url <url>]`，再用 `get` 回读指针。注册表不保存偏好内容或凭证。
+- 旅行文档无需嵌入偏好数据库；决策理由只呈现对本次选择必要且非敏感的偏好影响。

@@ -26,6 +26,10 @@ venv/
 private/
 **/private/
 **/runtime-profile.json
+**/preference-registry.json
+**/travel-preferences.json
+**/旅行偏好.md
+user-data/
 **/*credential*.json
 **/*secret*.json
 **/*cookie*.json

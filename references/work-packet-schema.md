@@ -1,4 +1,4 @@
-# Work packet v6
+# Work packet v6.1
 
 工作包是调研、规划与多平台发布的单一事实源。平台文档和数据库必须从同一个已验收工作包生成，不得分别规划或维护平行数据。
 
@@ -6,7 +6,7 @@
 
 ```json
 {
-  "schema_version": "6.0",
+  "schema_version": "6.1",
   "profile": {},
   "intake": {},
   "trip": {},
@@ -36,7 +36,21 @@
 {
   "profile": {
     "id": "general",
-    "resolved_preferences": {},
+    "preference_snapshot": {
+      "status": "not_configured",
+      "profile_id": null,
+      "revision": null,
+      "loaded_at": null,
+      "applied_preference_ids": []
+    },
+    "resolved_preferences": {
+      "lodging": {
+        "preferred_groups": [],
+        "priority": "减少核心景点通勤",
+        "source": "current_request",
+        "preference_ids": []
+      }
+    },
     "output_policy": {
       "targets": ["feishu", "notion", "local_markdown"],
       "source": "user",
@@ -63,10 +77,11 @@
 ```
 
 - `profile.id` 指向构建时载入的 profile；共享 schema 不保存任何特定用户偏好。
-- `resolved_preferences` 只记录本次行程实际生效的用户输入或 profile 默认值。用户当次明确要求优先。
+- `preference_snapshot` 只保存运行时偏好档案的不透明 `profile_id`、修订号、载入时间和本次实际应用的偏好 ID。`status` 为 `not_configured / loaded / unavailable`；未配置或本次不可读时，其他字段使用 `null` 或空数组。不保存云文档 ID、URL、本地绝对路径、原始对话或未确认候选。
+- `resolved_preferences` 只记录本次行程实际生效的值。每个顶层类别都带 `source` 与 `preference_ids`：`source` 为 `current_request / user_document / profile_default`；只有 `user_document` 引用已确认的偏好 ID，且必须与快照一致。用户当次明确要求始终优先，不因本次覆盖而自动改写长期偏好。
 - `output_policy.source` 只能是 `user` 或 `profile_default`。通用 profile 不得在用户未选择时伪造默认平台。
 - `intake.status` 为 `ready` 或 `needs_user_input`。
-- 需要住宿且没有已配置或本次提供的住宿偏好时，`lodging_preference_status=needs_user_input`，不得进入最终排程和发布。无需住宿时使用 `not_applicable`。
+- 需要住宿且没有已配置或本次提供的住宿偏好时，`lodging_preference_status=needs_user_input`，不得进入最终排程和发布。本次提供使用 `provided`，偏好档案载入使用 `user_document`，构建 profile 默认使用 `profile_default`，无需住宿使用 `not_applicable`。
 - `trip.start_at`、`trip.end_at` 可为 `null`；日期不明确时仍可制作不含天气值的阶段性计划。
 
 ## 3. 城市

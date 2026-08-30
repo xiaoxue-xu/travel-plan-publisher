@@ -19,7 +19,7 @@ Redbook CLI 是身份确认与结构化原帖通道，认证由已登录浏览�
 3. 执行 `redbook whoami --json --chrome-profile <profile>`；成功后仅记录昵称、`user_id`、`red_id`、平台、浏览器 profile 与检查时间组成的身份摘要。
 4. 需要把当前已登录会话保存给 Redbook 复用时，在用户确认后执行 `redbook auth export --cookie-source chrome --chrome-profile <profile> --json`，并将生成的凭证文件保留在本地私密边界。
 
-需要核对当前账号时，实时执行 `whoami` 并只记录昵称、用户 ID、`red_id`、平台和检查时间等非敏感身份摘要。日志和工作包记录 Provider 状态、命令时间、退出码与非敏感审计字段；浏览器 Cookie、`--cookie-string`、本地认证文件和环境变量凭证始终留在认证边界内。
+个人版可从安装实例的 `private/runtime-profile.json` 读取预期身份摘要与浏览器 profile，再用实时 `whoami` 做一致性核对。日志和工作包记录 Provider 状态、命令时间、退出码与非敏感审计字段；浏览器 Cookie、`--cookie-string`、私密运行时文件和环境变量凭证始终留在认证边界内。
 
 旅行调研使用以下只读能力：
 
