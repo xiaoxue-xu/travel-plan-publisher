@@ -8,11 +8,14 @@
 
 ### 简报与调研
 
-- 缺少 v6 必填顶层字段，ID 重复或引用不存在。
+- 缺少 v6.2 必填顶层字段，ID 重复或引用不存在。
 - `intake.status` 不是 `ready`。
 - 需要住宿，但住宿偏好仍为 `needs_user_input`。
 - 调研完成时间晚于规划时间。
 - 具体景点、住宿、餐厅或其他 POI 已进入排程，却不能回指地点库。
+- `trip.travelers[]` 的 ID 重复，或 `transport_bookings[].traveler_ids` 引用不存在的旅行者。
+- 已订交通资产缺少适用旅行者、出发/到达城市、带时区时间、班次或状态，或将不同旅行者的合法分支误判为冲突。
+- `update_control.mode=partial` 时改写了 `allowed_sections` 之外的章节，或 `frozen_sections` 在更新前后的规范化语义哈希不一致。
 - 将用户约束冒充规划者决策，或把假设写成已确认事实。
 - 易变事实没有核验日期，也没有待确认和复核说明。
 - 图片没有官方、合格 UGC 或 FlyAI 库存来源证据，或缺少逐图地点关联与视觉复核。
@@ -30,29 +33,40 @@
 - 默认来源范围外的内容没有用户明确授权标记。
 - 证据 URL 不可追溯，或证据 ID 不存在。
 - 点点前置发现对象缺失，`policy` 不是 `required`，或状态与整体研究状态不一致。
+- 没有在 `https://www.xiaohongshu.com/ai_chat` 的真实输入区完成短关键词提交、回答稳定和快照保存，却因普通网页可读而将点点标记为可用。
 - `discovery_assistant.status=complete` 时，每条 `searches[].query` 都通过正向短关键词门禁：包含 scope 地名/景点名和单一意图词，trim 后长度 2–20 个字符，使用 `topic` 和 `location_terms` 完成范围绑定；检索矩阵覆盖目的地全景、路线时段、住宿餐饮与交通后勤三个维度，必需检索具备 claim 和召回原帖的 `complete` 会话。
 - 每个 `destination_city` scope 配齐 complete `destination_landscape` 与 `stay_food_logistics` 会话；多目的地行程中，complete `route_timing` 检索、claim 和路线/交通/时段决策所关联 scopes 的 `city_ids` 并集覆盖全部 `trip.destination_city_ids`。
 - 空结果/无原帖会话被记为 `complete`，或同一必需检索超过两次定向优化仍继续正式调研。
 - 点点 claim 引用的原帖 ID 不在同一会话 `recalled_notes`，或 `discovery_claim_ids` 所连研究应用的原帖 evidence 身份不一致。
 - 点点回答被当作事实/体验 `evidence` 或独立作者样本。
-- 任一目的地/独立游览 scope 没有“claim → 召回原帖 → 逐篇 evidence → scope 内已选择 POI 应用”链，或决策显式引用点点 claim 却无法回溯同一原帖和研究应用。
+- 任一目的地/独立游览 scope 没有“claim → 召回或后续佐证原帖 → 逐篇 evidence → scope 内保留 POI 应用”链，或决策显式引用点点 claim 却无法回溯同一原帖和研究应用。
 - `original_note_access.status=blocked_user_action` 时仍有 Provider 为 `available`，或单个 Provider 不可用即中断原帖调研。
 - Redbook 已通过 `whoami` 并记为 `available` 时，`selected_provider` 使用其他适配器。
 - `status=user_overridden` 缺少用户当次明确覆盖、记录时间或理由。
 - `research.status=blocked_user_action` 时已进入正式排线或发布。
 - 收藏板、搜索页、用户主页或推广内容被计入有效 UGC 配额或用于支撑决策。
-- 小红书支撑证据不是已读取正文的自然体验单篇笔记，或缺少作者、发布时间、旅行时段、核验日期与推广判断。
-- 任一已选择的非纯交通 POI 缺少研究应用，或应用没有落到 tag/guide/parking/selection/timing/meal/lodging/image。
-- core 地点少于 2 篇或 2 位独立作者，standard 地点少于 1 篇或 1 位独立作者。
+- 小红书体验支撑证据不是已读取正文、`experience_basis=firsthand` 的自然体验单篇笔记，或缺少作者、发布时间、旅行时段、核验日期与推广判断。
+- 将出发前清单、汇编、转载或 `unknown` 计入体验配额，或同一 `independence_group` 被当作多个独立样本。
+- `comment_status=available_empty` 但 `comment_count!=0`，`available_nonempty` 没有正整数评论数，或读取失败却记为 0 条评论。
+- 面向读者展示的小红书链接直接使用未验证的 `canonical_url`，或 `presentation_url` 缺少发布前真实打开的 `access_verified_at + access_scope`。
+- 任一 `scheduled` 非纯交通 POI 缺少研究应用，或应用没有落到 tag/guide/parking/selection/timing/meal/lodging/image。
+- `scheduled/fallback` core 地点少于 2 篇或 2 个独立组，`scheduled/fallback` standard 地点少于 1 篇或 1 个独立组。
+- `recommended` 没有任何可追溯可信来源，或在标签、攻略、适用情境中使用主观体验结论却没有合格亲历 UGC。
+- 将榜单名次当作独立体验证据，或榜单来源没有精确年份/版本、城市和门店归属。
 - 体验型决策没有引用与关联地点相交的合格小红书笔记。
 - 只有 UGC 的易变事实被标成高置信度，且没有临行复核项。
 - 官方与 UGC 冲突时静默采用 UGC 作为执行规则。
 
 ### 地点数据库
 
-- 地点名称、分类或标签字段缺失。
+- 地点名称、分类、安排情况、适用情境或标签字段缺失。
+- `tags` 使用了 `tag_vocabulary` 之外的同义重复词，或平台 select/multi-select 选项规模在创建前未校验。
 - 每条地点记录以必填 `city_id` 引用 `cities[].id`；`destination_city.place_ids` 只归集其唯一城市的 POI，每个 POI 只归入一个 `destination_city` scope；`touring_region.place_ids` 所属城市均包含在该 scope 的 `city_ids` 中。
-- `selected` 缺失或不是布尔值，或时间线、入住、就餐、备选、决策引用了 `selected!=true` 的地点。
+- `planning_role` 不是 `scheduled|fallback|recommended`，或缺少面向用户的 `suitability_note`。
+- 时间线、入住或就餐引用非 `scheduled` 地点，或预案中的替代地点不是 `fallback`。
+- 决策账本中存在可行的酒店、餐厅、景点或商场候选，但 `alternatives[].place_ids` 没有将它们保留到地点收集。
+- 内部发现池已确认有区分度与选择价值的合格候选，但地点收集只保留了 `scheduled` 地点。确实只有一个合格选择时可通过，并保留收敛说明。
+- `candidate_evaluations[].status=retained` 没有回指唯一地点记录，`excluded` 仍带 `place_ref`，或任一候选缺少 `candidate_name/city_id/reason/evidence_ids`。
 - 多城市/多地区时没有启用地区字段，或记录缺少地区。
 - 单一区域却发布无意义的空地区列。
 - 任一地点需要预约，但数据库没有启用预约字段。
@@ -64,9 +78,11 @@
 - 可发布图片缺少工作包目录内相对 `asset_ref`，或本地文件不存在。
 - `asset.sha256/mime_type/bytes/width/height` 缺失，或任一值与从本地文件字节重新计算的结果不一致。
 - `publication_rights` 缺少可发布状态、实际依据、确认时间或目标平台 scope。`user_directed_private_use` 被扩展用于公开转载也是失败。
-- core 地点没有可发布图片。
-- 已选择的 core/standard 地点图片覆盖率低于 80%。
-- 空图片地点缺少原因与已检查来源组成的结构化例外。
+- `scheduled/fallback` core 地点既没有可发布图片，也没有结构化图片例外。
+- `scheduled/fallback` core/standard 地点图片覆盖率低于 80%。
+- 任一受覆盖门禁约束的 `scheduled/fallback` 地点既没有通过精确 POI 校验的本地图片资产，也没有原因与已检查来源组成的结构化图片例外。
+- `research.status=complete` 时 `image_batch.status!=complete`，`processed_place_ids` 未覆盖全部可发布地点，或 `verified_place_ids/failed_place_ids` 没有将已处理地点完整且互斥地分区。
+- `image_batch.failed_place_ids` 中受覆盖门禁约束的 `scheduled/fallback` 地点没有对应 `image_exceptions`，或失败过程被写入面向读者的地点字段。
 
 ### 时间线
 
@@ -89,7 +105,7 @@
 ### 天气
 
 - 中国境内使用区县天气代替所属城市天气，或同名城市未按省份消歧。
-- 中国城市代码缺失，或天气 URL 中的代码与城市代码不一致。
+- 中国城市代码缺失，`province + weather_city_name` 无法在城市代码枚举中唯一解析，天气 URL 中的代码与枚举不一致，或目标页城市标题与枚举的省/城市不匹配。
 - D40 及以后、过去日期或日期不明确时仍显示天气状况、emoji 或温度。
 - `available` 不在 D0–D39、没有任何有效观测，或 observation 包含非当日途经城市；未查到的途经城市仅显示城市名。
 - 用历史均值、邻近城市或模型推测补齐缺失天气。
@@ -135,6 +151,8 @@
 - Markdown 声称拥有可交互数据库能力。
 - 外部文档或数据库创建失败，却向用户宣称已完成。
 - 发布后未回读，或回读记录数、字段、视图、章节和工作包不一致。
+- 地点数据库只发布 `scheduled` 记录，或丢失 `fallback/recommended` 中的“安排情况 / 适用情境”。
+- `mode=partial` 时发布器写入非 `allowed_sections`，或线上回读的 `frozen_sections` 与 `baseline_section_sha256` 不一致。
 - Notion 图片属性使用 `external` 或任何外部 HTTP 热链，而不是本地资产的原生上传结果。
 - Notion 回读的托管图片不可实际下载，或实际字节的 SHA-256、MIME、字节数、尺寸与发布包不一致。
 - 飞书图片未经 `+record-upload-attachment`、回读缺少 `file_token`，或使用当前身份无法下载/预览附件。
@@ -156,17 +174,17 @@
 
 验证器至少应确定性检查：
 
-1. JSON 可解析、`schema_version=6.1`（兼容读取 `6.0`）、字段类型正确。
+1. JSON 可解析、`schema_version=6.2`（兼容读取 `6.0/6.1`）、字段类型正确。
 2. 日期、日期时间、`HH:MM`、时区和 ID 引用合法。
 3. 调研时间早于或等于规划时间。
 4. 时间线按 `sort_order/id` 后可执行，跨午夜正确；晚餐后仍有事件时，工作包与三端渲染均保留到真实最后事件。
 5. transit 六要素与 onsite 三要素。
-6. POI、酒店、餐厅、图片、证据、决策和预案引用闭合。
+6. POI、酒店、餐厅、图片、证据、决策和预案引用闭合；时间线只引用 `scheduled`，可行决策候选均存在于地点收集。
 7. 点点 scopes 的城市/POI 归属、多维单主题短关键词、`searches[].query/topic/location_terms`、`sessions[].search_id`、每个目的地城市的 overview/food 及适用的 lodging/parking 会话、跨目的地 `route_timing` 覆盖、`complete/needs_refinement` 会话、`refinement_reason/refined_to_search_id`、answer claims、召回原帖身份、用户覆盖与受阻状态合法。
-8. 单篇小红书原帖的 `origin_kind=original_note`、已注册 Provider `read_audit`、正文读取、自然体验、独立作者与 research application 闭环；`discovery_claim_ids` 所链 claim、召回身份与原帖证据一致。
-9. core 2 篇、standard 1 篇的 UGC 覆盖，以及 core 100% / 全部 selected 80% 的图片覆盖。
-10. 每个目的地/独立游览 scope 有至少一条点点 claim 发现链；所有已选择 POI 保持原有 UGC 100% 覆盖，直接搜索可补充 scope 内的其他 POI。
-11. 地点 `city_id` 引用与 scope 城市归属，以及地区列和预约列的条件启用规则。
+8. 单篇小红书原帖的 `origin_kind=original_note`、已注册 Provider `read_audit`、正文读取、`experience_basis`、`independence_group`、评论三态、`presentation_url` 访问验证与 research application 闭环；`discovery_claim_ids` 所链 claim、召回身份与原帖证据一致。
+9. `scheduled/fallback` core 2 个独立组、standard 1 个独立组的 UGC 覆盖，以及 `scheduled/fallback` core 100% / core+standard 80% 的图片覆盖；`recommended` 完成可信证据与图片处理留痕。
+10. 每个目的地/独立游览 scope 有至少一条点点 claim 发现链；所有 `scheduled` POI 保持分层 UGC 覆盖，直接搜索可补充 scope 内的其他 POI。
+11. `candidate_evaluations` 的 retained/excluded 语义与 `place_ref` 闭合；地点 `city_id` 引用与 scope 城市归属、`planning_role + suitability_note + tag_vocabulary` 合法，以及地区列和预约列的条件启用规则。
 12. 右栏字段集合与顺序；餐次按早餐、午餐、晚餐排序。
 13. 天气 D0、D39 可展示，D40 不可展示；城市去重、代码、URL、温度、状态、emoji 与 Tips 引用保持同源；未查到的城市按名称降级。
 14. 决策的候选、理由、代价与条件式 Plan B。
@@ -179,7 +197,9 @@
 21. Notion 每日左右栏的首块分别为日期与天气，正文只包含面向读者的内容块。
 22. Notion 发布包的来源哈希、完整性哈希、四步发布序列、两个数据库契约和 expected 结构哈希为确定值。
 23. Notion 线上回读使用主页 fetch、两个 database fetch 和全量 query 快照重建规范化结构，并与 expected 哈希完全一致。
-24. 图片从 `source_url` 落地后的本地文件与 `asset` 契约一致；Notion 完成原生上传与实际可见性校验，飞书完成附件上传/file_token/可见性校验，Markdown 使用已交付的相对本地资产。
+24. `image_batch.status=complete` 且全部可发布地点已分区为 `verified/failed`；图片从 `source_url` 落地后的本地文件与 `asset` 契约一致；Notion 完成原生上传与实际可见性校验，飞书完成附件上传/file_token/可见性校验，Markdown 使用已交付的相对本地资产。
+25. `travelers[]` 与 `transport_bookings[]` 关联闭合，冲突按旅行者分区验证。
+26. `update_control=partial` 时只生成允许的写入步骤，发布前后 `frozen_sections` 哈希一致。
 
 建议将错误分为 `error` 与 `warning`。硬失败使用 `error`；天气为 16–40 日趋势、低置信度决策和已提供结构化原因的图片例外可作为 `warning` 并保留给人工复核。
 
@@ -221,11 +241,16 @@
 | 多城天气部分城市有值，缺失城市只显示名称 | 通过 |
 | 单一区域省略地区列 | 通过 |
 | 多区域缺地区列 | 失败 |
+| 地点收集同时保留已安排、备选和推荐，并显示适用情境 | 通过 |
+| 调研已发现合格替代项，地点库仍只展示正文节点 | 失败 |
 | 全部无需预约时省略预约列 | 通过 |
 | core 地点图片为空 | 失败 |
 | standard 地点图片为空，具备结构化例外且总覆盖率 ≥80% | 通过 |
 | core 地点只有 1 篇自然体验笔记 | 失败 |
 | standard 地点有 1 篇已读正文的自然体验笔记与研究应用 | 通过 |
+| 两篇笔记来自同一旅行/素材并共用 independence_group | 只计 1 个独立样本 |
+| 评论页可读且显示 0 条 | `available_empty + comment_count=0` |
+| 评论读取失败 | `unavailable + comment_count=null` |
 | 点点短关键词检索覆盖三个基础维度，topic 单一且 complete 会话的 claim、快照和召回原帖可回读 | 通过 |
 | 空结果或无原帖会话记为 needs_refinement 并包含 refinement_reason | 通过 |
 | 点点回答直接计入 core 2 篇 / standard 1 篇配额 | 失败 |
@@ -240,6 +265,8 @@
 | Redbook 不可用，浏览器回读 Provider 可用 | 使用浏览器 fallback 继续调研 |
 | 已注册 Provider 包含契约版本、read/snapshot 能力和探测时间 | 通过 |
 | 原帖 `read_audit` 的 Provider、版本、稳定 ID、规范链接、快照和字段路径闭合 | 通过 |
+| canonical_url 用于去重，presentation_url 在发布前实测可打开 | 通过 |
+| 未实测的无参数 canonical_url 直接发布为来源链接 | 失败 |
 | 点点回答伪装为小红书原帖 evidence | 失败 |
 | 小红书链接在笔记 ID 后还有额外路径段 | 失败 |
 | 点点受阻，整体研究为 blocked_user_action | 阻止正式排线与发布 |
@@ -266,13 +293,15 @@
 | 非默认 profile 的用户覆盖值已记录为 user | 通过 |
 | profile 默认被误写成用户明确要求 | 失败 |
 | 两次渲染字节哈希一致 | 通过 |
+| 只扩充地点收集，行程/Tips/Checklist/支出的冻结哈希不变 | 通过 |
+| 同行人持有返回另一城市的单独航班 | 按 traveler_id 校验后通过 |
 
 ## 5. 评分表
 
 | 维度 | 分值 | 满分标准 |
 |---|---:|---|
 | 简报与约束 | 10 | 缺失项已询问或透明假设，profile 与用户覆盖关系清楚 |
-| 调研与地点库 | 20 | 先调研后排程，已选择地点完成 UGC 与图片覆盖，研究应用可追溯 |
+| 调研与地点库 | 20 | 发现池、保留地点和已排定行程漏斗清晰，分层 UGC 与图片流程完整，研究应用可追溯 |
 | 事实与证据 | 15 | 官方执行基线与小红书自然体验证据使用得当，易变信息已核验 |
 | 时间线可执行性 | 15 | 六要素、缓冲、营业和体力现实 |
 | 决策论证 | 15 | 关键选择有比较性理由、代价和必要预案 |

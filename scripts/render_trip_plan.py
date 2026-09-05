@@ -35,6 +35,11 @@ CHECKLIST_ROWS = (
 )
 YELLOW_BG = "#FFF4CC"
 BLUE_BG = "#E8F3FF"
+PLANNING_ROLE_LABELS = {
+    "scheduled": "已安排",
+    "fallback": "备选",
+    "recommended": "推荐",
+}
 
 
 def load_packet(path: Path) -> dict[str, Any]:
@@ -75,6 +80,73 @@ def place_name(ref: str | None, places: dict[str, dict[str, Any]]) -> str:
     if not ref:
         return ""
     return str(places.get(ref, {}).get("name") or ref)
+
+
+def _legacy_place_roles(packet: dict[str, Any]) -> dict[str, str]:
+    """Infer publication roles for v6.0/v6.1 without changing old packets.
+
+    A legacy ``selected=true`` value did not distinguish itinerary anchors,
+    real fallbacks, and researched-but-unused choices.  References are the
+    least ambiguous migration source, so primary itinerary/sidebar references
+    win over alternative references; every other published row is a
+    recommendation.
+    """
+    scheduled: set[str] = set()
+    fallback: set[str] = set()
+    for day in packet.get("days", []):
+        if not isinstance(day, dict):
+            continue
+        for event in day.get("timeline", []):
+            if isinstance(event, dict) and event.get("place_ref"):
+                scheduled.add(str(event["place_ref"]))
+        sidebar = day.get("sidebar", {})
+        if not isinstance(sidebar, dict):
+            continue
+        lodging = sidebar.get("lodging", {})
+        if isinstance(lodging, dict):
+            if lodging.get("place_ref"):
+                scheduled.add(str(lodging["place_ref"]))
+            alternative = lodging.get("alternative")
+            if isinstance(alternative, dict) and alternative.get("place_ref"):
+                fallback.add(str(alternative["place_ref"]))
+        for meal in sidebar.get("meals", []):
+            if not isinstance(meal, dict):
+                continue
+            if meal.get("place_ref"):
+                scheduled.add(str(meal["place_ref"]))
+            alternative = meal.get("alternative")
+            if isinstance(alternative, dict) and alternative.get("place_ref"):
+                fallback.add(str(alternative["place_ref"]))
+    for decision in packet.get("decisions", []):
+        if not isinstance(decision, dict):
+            continue
+        for alternative in decision.get("alternatives", []):
+            if isinstance(alternative, dict) and alternative.get("place_ref"):
+                fallback.add(str(alternative["place_ref"]))
+    fallback -= scheduled
+    return {
+        str(row.get("id")): (
+            "scheduled"
+            if str(row.get("id")) in scheduled
+            else "fallback"
+            if str(row.get("id")) in fallback
+            else "recommended"
+        )
+        for row in packet.get("places_database", {}).get("records", [])
+        if isinstance(row, dict) and row.get("id")
+    }
+
+
+def planning_role(packet: dict[str, Any], row: dict[str, Any]) -> str:
+    if packet.get("schema_version") == "6.2":
+        role = str(row.get("planning_role") or "").strip()
+        if role in PLANNING_ROLE_LABELS:
+            return role
+    return _legacy_place_roles(packet).get(str(row.get("id")), "recommended")
+
+
+def planning_role_label(packet: dict[str, Any], row: dict[str, Any]) -> str:
+    return PLANNING_ROLE_LABELS[planning_role(packet, row)]
 
 
 def day_date_label(day: dict[str, Any], position: int) -> str:
@@ -210,28 +282,44 @@ def format_number(value: Any) -> str:
 
 
 def semantic_manifest(packet: dict[str, Any]) -> dict[str, Any]:
+    places = _index(packet, "places")
+    cities = _index(packet, "cities")
     return {
         "schema_version": packet.get("schema_version"),
         "title": packet.get("title"),
         "days": [
             {
                 "id": day.get("id"),
-                "date": day.get("date"),
-                "events": [event.get("id") for event in ordered(day.get("timeline", []))],
-                "cities": unique(str(city) for city in day.get("city_sequence", [])),
-                "lodging": day.get("sidebar", {}).get("lodging", {}).get("place_ref"),
-                "meals": [meal.get("place_ref") for meal in day.get("sidebar", {}).get("meals", [])],
-                "decisions": day.get("decision_ids", []),
+                "date_label": day_date_label(day, position),
+                "weather": weather_text(day, cities),
+                "timeline": [
+                    render_event(event, places)
+                    for event in ordered(day.get("timeline", []))
+                ],
+                "lodging": lodging_text(day, places),
+                "meals": meals_text(day, places),
             }
-            for day in packet.get("days", [])
+            for position, day in enumerate(packet.get("days", []), start=1)
         ],
+        "tips": _tips_blocks(packet),
         "places": [
             {
                 "id": row.get("id"),
+                "name": row.get("name"),
+                "region": row.get("region"),
+                "planning_role": planning_role(packet, row),
+                "planning_role_label": planning_role_label(packet, row),
+                "suitability_note": row.get("suitability_note"),
+                "category": row.get("category"),
+                "tags": unique(str(tag) for tag in row.get("tags", [])),
+                "guide_notes": row.get("guide_notes"),
+                "reservation": row.get("reservation"),
+                "parking_advice": row.get("parking_advice"),
                 "images": [
                     {
                         "asset_ref": image.get("asset_ref"),
                         "sha256": (image.get("asset") or {}).get("sha256"),
+                        "caption": image.get("caption"),
                     }
                     for image in ordered(row.get("images", []))
                 ],
@@ -241,14 +329,20 @@ def semantic_manifest(packet: dict[str, Any]) -> dict[str, Any]:
         "expenses": [
             {
                 "id": row.get("id"),
+                "item": row.get("item"),
                 "estimated": row.get("estimated_amount"),
                 "actual": row.get("actual_amount"),
+                "category": row.get("category"),
+                "creator": row.get("creator"),
+                "status": row.get("status"),
                 "booking_url": row.get("booking_url"),
             }
             for row in ordered(packet.get("expenses_database", {}).get("records", []))
         ],
-        "decisions": [row.get("id") for row in packet.get("decisions", [])],
-        "contingencies": [row.get("id") for row in packet.get("tips", {}).get("contingencies", [])],
+        "checklist": {
+            key: [str(value) for value in packet.get("checklist", {}).get(key, [])]
+            for key, _ in CHECKLIST_GROUPS
+        },
     }
 
 
@@ -341,7 +435,15 @@ def _markdown_places(packet: dict[str, Any]) -> list[str]:
     columns: list[tuple[str, str]] = [("地点", "name")]
     if policy.get("region_enabled"):
         columns.append(("地区", "region"))
-    columns.extend([('分类', "category"), ('标签', "tags"), ('备注/攻略', "guide_notes")])
+    columns.extend(
+        [
+            ("安排情况", "planning_role"),
+            ("适用情境", "suitability_note"),
+            ('分类', "category"),
+            ('标签', "tags"),
+            ('备注/攻略', "guide_notes"),
+        ]
+    )
     if policy.get("reservation_enabled"):
         columns.append(("预约情况", "reservation"))
     columns.extend([('停车建议', "parking_advice"), ('图片', "images")])
@@ -350,7 +452,9 @@ def _markdown_places(packet: dict[str, Any]) -> list[str]:
         values: list[str] = []
         for _, field in columns:
             value: Any = row.get(field)
-            if field == "tags":
+            if field == "planning_role":
+                value = planning_role_label(packet, row)
+            elif field == "tags":
                 value = "、".join(unique(str(tag) for tag in value or []))
             elif field == "reservation":
                 reservation = value or {}

@@ -1,4 +1,4 @@
-# Work packet v6.1
+# Work packet v6.2
 
 工作包是调研、规划与多平台发布的单一事实源。平台文档和数据库必须从同一个已验收工作包生成，不得分别规划或维护平行数据。
 
@@ -10,6 +10,7 @@
   "profile": {},
   "intake": {},
   "trip": {},
+  "update_control": {},
   "cities": [],
   "workflow": {},
   "research": {},
@@ -69,7 +70,38 @@
     "destination_city_ids": ["CITY002"],
     "start_at": "2026-08-15T07:00:00+08:00",
     "end_at": "2026-08-16T17:30:00+08:00",
-    "travelers": "2位成人",
+    "travelers": [
+      {
+        "id": "TRAV001",
+        "name": "本人",
+        "role": "primary",
+        "origin_city_id": "CITY001",
+        "return_city_id": "CITY001",
+        "constraints": []
+      },
+      {
+        "id": "TRAV002",
+        "name": "同行人",
+        "role": "companion",
+        "origin_city_id": "CITY001",
+        "return_city_id": "CITY003",
+        "constraints": []
+      }
+    ],
+    "transport_bookings": [
+      {
+        "id": "TB001",
+        "traveler_ids": ["TRAV002"],
+        "kind": "flight",
+        "service_number": "MU0000",
+        "departure_city_id": "CITY002",
+        "arrival_city_id": "CITY003",
+        "depart_at": "2026-08-16T18:30:00+08:00",
+        "arrive_at": "2026-08-16T20:15:00+08:00",
+        "status": "booked",
+        "source": "user"
+      }
+    ],
     "transport_mode": "自驾",
     "budget": "舒适"
   }
@@ -83,6 +115,33 @@
 - `intake.status` 为 `ready` 或 `needs_user_input`。
 - 需要住宿且没有已配置或本次提供的住宿偏好时，`lodging_preference_status=needs_user_input`，不得进入最终排程和发布。本次提供使用 `provided`，偏好档案载入使用 `user_document`，构建 profile 默认使用 `profile_default`，无需住宿使用 `not_applicable`。
 - `trip.start_at`、`trip.end_at` 可为 `null`；日期不明确时仍可制作不含天气值的阶段性计划。
+- v6.2 使用 `trip.travelers[]` 为每位旅行者建立稳定 ID。简报中只有人数时可先使用匿名标签；只在某位旅行者的出发地、返程地或时间影响排线时补齐对应字段。v6.1 的人数文本仅作兼容输入，规范化后生成 `travelers[]`。
+- `trip.transport_bookings[]` 保存已规划、已订、已完成或已取消的交通资产，每条以 `traveler_ids` 指明适用旅行者，并保留 `kind`、出发/到达城市、`depart_at/arrive_at`、可选班次与来源；`status` 使用 `planned|booked|completed|cancelled`。待选动态商品继续位于 `travel_inventory`。
+- 冲突验证按单一 `traveler_id` 分区：同一人的已订资产与时间线在时间或城市上无法闭合时才是冲突；不同旅行者的不同返程地是合法分支。
+
+### 更新控制
+
+```json
+{
+  "update_control": {
+    "mode": "partial",
+    "allowed_sections": ["research", "evidence", "places_database"],
+    "frozen_sections": ["title", "days", "decisions", "tips", "checklist", "expenses_database"],
+    "baseline_section_sha256": {
+      "title": "1111111111111111111111111111111111111111111111111111111111111111",
+      "days": "2222222222222222222222222222222222222222222222222222222222222222",
+      "decisions": "3333333333333333333333333333333333333333333333333333333333333333",
+      "tips": "4444444444444444444444444444444444444444444444444444444444444444",
+      "checklist": "5555555555555555555555555555555555555555555555555555555555555555",
+      "expenses_database": "6666666666666666666666666666666666666666666666666666666666666666"
+    }
+  }
+}
+```
+
+- `mode=full` 表示用户授权更新整份规划，`allowed_sections` 完整列出全部业务顶层，冻结集合和基线哈希为空。
+- `mode=partial` 表示局部迭代，只允许改写 `allowed_sections`；所有其他可见章节列入 `frozen_sections`。
+- `baseline_section_sha256` 为每个冻结章节保存更新前规范化 JSON 的 64 位小写 SHA-256。渲染与线上回读后重新计算，与基线一致时才完成局部更新。
 
 ## 3. 城市
 
@@ -100,7 +159,7 @@
 
 - 中国境内天气只使用城市级 `weather_city_name`；区县、景区和商圈归一到所属城市。
 - 直辖市各区归一到直辖市。同名城市必须结合 `province` 消歧。
-- 中国城市必须有可验证的 `weather_code`。港澳和海外可令该字段为 `null`，并使用当地官方气象来源。
+- 中国城市必须以 `province + weather_city_name` 在 `assets/china-weather-city-codes.json` 解析唯一记录，并使用该记录的 `weather_code`。同时交叉验证枚举中的省、城市、代码和实际中国天气网页面城市标题。港澳和海外可令该字段为 `null`，并使用当地官方气象来源。
 
 ## 4. 调研审计、研究应用与证据
 
@@ -216,6 +275,33 @@
         "summary": "采用作者实地动线，将核心户外体验安排在上午"
       }
     ],
+    "candidate_evaluations": [
+      {
+        "id": "CE001",
+        "candidate_name": "具体地点名称",
+        "city_id": "CITY002",
+        "status": "retained",
+        "place_ref": "P001",
+        "reason": "提供与其他候选有区分度的湖滨步行体验",
+        "evidence_ids": ["E_XHS_001"]
+      },
+      {
+        "id": "CE002",
+        "candidate_name": "重复候选名称",
+        "city_id": "CITY002",
+        "status": "excluded",
+        "place_ref": null,
+        "reason": "与 CE001 为同一 POI 的别名，已合并",
+        "evidence_ids": []
+      }
+    ],
+    "image_batch": {
+      "status": "complete",
+      "checked_at": "2026-08-10T12:20:00+08:00",
+      "processed_place_ids": ["P001", "P_STANDARD"],
+      "verified_place_ids": ["P001"],
+      "failed_place_ids": ["P_STANDARD"]
+    },
     "image_exceptions": [
       {
         "id": "IMGX001",
@@ -234,6 +320,9 @@
       "channel": "xiaohongshu",
       "publisher": "独立作者名称",
       "url": "https://www.xiaohongshu.com/explore/example-note-id",
+      "presentation_url": "https://www.xiaohongshu.com/explore/example-note-id?xsec_token=fresh",
+      "access_verified_at": "2026-08-10T11:45:00+08:00",
+      "access_scope": "logged_in_chrome_profile",
       "published_at": "2026-07-20",
       "checked_at": "2026-08-10",
       "trip_period": "2026-07",
@@ -241,8 +330,12 @@
       "origin_kind": "original_note",
       "body_read": true,
       "content_nature": "natural_experience",
+      "experience_basis": "firsthand",
+      "independence_group": "XHS-GROUP-001",
       "usage": "support",
       "ugc_status": "single_report",
+      "comment_status": "available_empty",
+      "comment_count": 0,
       "read_audit": {
         "provider": "xiaohongshu-browser",
         "adapter_version": "browser-session-v1",
@@ -300,7 +393,7 @@
 - `research.status` 为 `complete` 或 `blocked_user_action`。正式排线与发布使用 `complete`。
 - `discovery_assistant.policy=required` 表示点点检索是 UGC 原帖调研的默认前置步骤。`status` 为 `complete`、`blocked_user_action` 或 `user_overridden`。
 - `discovery_assistant.entry_url` 固定为 `https://www.xiaohongshu.com/ai_chat`，浏览器先从该入口执行点点短关键词发现。
-- `scopes` 以 `destination_city` 或 `touring_region` 组织点点前置发现。每个目的地城市建立一个 `destination_city` scope，其 `city_ids` 只保存该城市，`place_ids` 只收录 `city_id` 一致的已选 core/standard POI；每个 POI 只归入一个 `destination_city` scope。`touring_region.place_ids` 中各地点的 `city_id` 都包含在该 scope 的 `city_ids` 中。
+- `scopes` 以 `destination_city` 或 `touring_region` 组织点点前置发现。每个目的地城市建立一个 `destination_city` scope，其 `city_ids` 只保存该城市，`place_ids` 收录 `city_id` 一致、已保留在地点收集的 core/standard POI；每个 POI 只归入一个 `destination_city` scope。`touring_region.place_ids` 中各地点的 `city_id` 都包含在该 scope 的 `city_ids` 中。
 - `searches` 记录面向搜索引擎的短检索词。`query` 为 2–20 个字符，使用“地名/景点短名 + 单一主题”结构。`location_terms` 至少记录一个已出现在 `query` 中的地名或景点短名，且能与每个关联 scope 的 label、city name/province 或 place name 互为包含。
 - `searches[].topic` 为 `overview|route|lodging|food|parking|ticket|scenario`，并与 `dimension` 对应：`destination_landscape→overview`，`route_timing→route`，`stay_food_logistics→lodging|food|parking|ticket`，`scenario_specific→scenario`。每个 `destination_city` scope 以 complete `overview` 完成点点目的地全景发现，行程以 complete `route` 完成关键路线发现；住宿、餐饮、停车等主题只在点点已给出有价值线索时追加独立短词会话，其完整性由合格原帖 evidence 与 scope 内 POI application 完成。多目的地行程的 `route` 检索与 claim 关联 scopes 的 `city_ids` 并集覆盖全部 `trip.destination_city_ids`；路线/交通/时段决策使用同样的城市并集口径。
 - `sessions.status` 为 `complete` 或 `needs_refinement`。`complete` 会话记录 `search_id`、`searched_at`、私有快照和 `answer_claims[]`，并省略 refinement 字段。点点暴露稳定单篇链接时，`recalled_notes` 以 `source_note_id + canonical_url` 保存直接召回身份，claim 以 `recalled_note_ids[]` 回指同一会话原帖；交付验证在点点快照中核对这些稳定身份，使 Redbook 直搜结果保持在后续佐证链。
@@ -310,16 +403,21 @@
 - 空结果或召回不足时使用 `needs_refinement`，以 `refinement_reason` 记录原因，并以 `refined_to_search_id` 指向一条更具体的 search。新旧 search 保持同一 `dimension/topic`，新 search 的 `scope_ids` 为原范围的相同集或子集。refinement 链保持无环，并最终到达拥有 `complete` session 的 search；因此原 search 可以只保留 `needs_refinement` session。`reported_synthesis_note_count` 仅作会话审计，不代表已回读原帖数。
 - 点点检索结果作为 discovery/synthesis 节点保存在 `research.discovery_assistant`。`evidence[]` 只收录逐篇读取后的原帖证据，UGC 2/1 配额和独立作者统计以这些原帖为准。
 - `applications` 将合格小红书原帖落实到地点。`discovery_claim_ids` 回指点点 claim，应用的 `evidence_id` 与 claim 的直接召回或后续佐证原帖身份一致，且地点属于 claim 所在 scope。`applied_to` 为 `tag`、`guide`、`parking`、`selection`、`timing`、`meal`、`lodging` 或 `image`。直接原帖应用的 `applied_to` 无法唯一表达研究主题时，增加 `research_topic=overview|route|lodging|food|parking|ticket|scenario`；若同时引用点点 claim，该值与 claim topic 一致。
-- 每个目的地 scope 至少有一条 `destination_landscape` claim 通过直接召回原帖或后续 Redbook 佐证原帖，应用到 scope 内已选择 POI；行程至少有一条 `route_timing` claim 完成同类闭环。其他主题和 POI 可由直接搜索发现，并按 core 2 篇 / standard 1 篇完成原帖覆盖。决策实际引用点点 claim 时使用 `decisions[].discovery_claim_ids` 建立完整链；直接原帖证据仍可独立支撑体验型决策。
+- `candidate_evaluations[]` 记录原始发现池到地点收集的筛选轨迹。`status=retained` 必须以 `place_ref` 回指唯一地点记录；`status=excluded` 使用 `place_ref=null`。两种状态均保留简洁、可审计的 `reason` 和实际支撑该判断的 `evidence_ids`。该对象只存在于工作包，不渲染到用户文档。
+- `image_batch` 记录整个地点收集的精确 POI 图片处理进度。`status=complete|partial|not_run`；`processed_place_ids` 覆盖所有已处理地点，并由 `verified_place_ids` 和 `failed_place_ids` 完整分区。`failed_place_ids` 表示精确 POI 搜索/归属/授权检查已完成、但暂无可用图片；这些地点的可见图片留空。对影响发布覆盖门禁的 `scheduled/fallback` 地点，同时以 `image_exceptions` 保留原因和已检查来源；`recommended` 失败项由 `image_batch` 完整留痕即可。`research.status=complete` 时 `image_batch.status=complete`。
+- 每个目的地 scope 至少有一条 `destination_landscape` claim 通过直接召回原帖或后续 Redbook 佐证原帖，应用到 scope 内的保留 POI；行程至少有一条 `route_timing` claim 完成同类闭环。其他主题和 POI 可由直接搜索发现，并按 `planning_role` 与结论类型完成分层覆盖。决策实际引用点点 claim 时使用 `decisions[].discovery_claim_ids` 建立完整链；直接原帖证据仍可独立支撑体验型决策。
 - `original_note_access` 记录已注册 Provider 的契约版本、`read + snapshot` 能力、探测时间和 `available/unavailable` 状态，`selected_provider` 指向当前可用的逐篇回读路径。当前注册 `xiaohongshu-redbook / 0.8.1` 与 `xiaohongshu-browser / browser-session-v1`；Redbook 检测到且 `whoami` 成功时作为首选，否则使用已登录浏览器回读。
 - 点点检索本身受阻时，`discovery_assistant.status=blocked_user_action` 与 `research.status=blocked_user_action` 保持一致，`blocked_user_action` 记录 `platform=xiaohongshu`、`reason` 与 `requested_action`；官方研究继续推进。
 - 用户在当次请求中明确跳过点点时，使用 `discovery_assistant.status=user_overridden`，`override` 记录 `user_explicit=true`、`recorded_at` 和 `reason`。其他状态的 `override` 使用 `null`。
-- `image_exceptions` 为图片为空的已选择地点记录原因和至少一个已检查来源链接。
+- `image_exceptions` 为图片为空、且受发布覆盖门禁约束的 `scheduled/fallback` 地点记录原因和至少一个已检查来源链接，该内部记录不渲染到平台字段。
 - `claim_type` 为 `fact`、`experience` 或 `image`。
-- `source_type` 使用 `official`、`ugc`、`commercial_inventory`；`channel` 使用 `website`、`wechat`、`xiaohongshu`、`flyai`。FlyAI 是共享默认动态库存源，不需要用户额外授权作为内容信源；用户明确允许其他来源时增加 `user_authorized_source: true` 并保留实际渠道。
+- `source_type` 使用 `official`、`ugc`、`commercial_inventory`、`ranking`；`channel` 使用 `website`、`wechat`、`xiaohongshu`、`flyai`，榜单可使用 `meituan` 或 `amap`。FlyAI 是共享默认动态库存源，不需要用户额外授权作为内容信源。榜单需有 `user_authorized_source=true`，使用 `usage=discovery`，并以 `ranking_name/ranking_edition/ranking_city/ranked_place_name` 精确记录榜单、版本、城市和门店；它不计入体验证据。
 - 事实性数据优先官方，也可使用高质量 UGC。只有 UGC 时降低 `confidence` 并加入临行复核项，不虚构官方来源。
-- 小红书证据记录 `trip_period`、`page_type`、`origin_kind`、`body_read`、`content_nature`、`usage` 和 `ugc_status`。`page_type=note + origin_kind=original_note + body_read=true + content_nature=natural_experience + usage=support` 构成有效计数基础。
-- 每篇小红书原帖都使用统一 `read_audit`。该对象记录已注册 `provider`、契约版本、回读当时的 `access_status=available`、`source_note_id`、无 token 的 `canonical_url`、`fetched_at`、私有 `raw_snapshot_ref` 与实际字段路径；`link_verified_at` 记录当前可回读链接的核验时间。作为聚合回答的后续佐证时，另外成对记录 `rechecked_at + recheck_receipt_ref`；回执使用 `research/xhs/<job>/rechecks/<receipt>.json`，精确包含该 note ID，作者与 `publisher` 一致，标题和作者与可检索的原帖快照一致。`read_audit.provider + adapter_version` 存在于 `original_note_access.providers[]`，`source_note_id + canonical_url` 是单篇笔记去重身份。交付时 `raw_snapshot_ref` 与可选的 `recheck_receipt_ref` 都必须在工作包目录内解析为存在且非空的真实文件；显式 fixture mode 仅用于单元测试。
+- 小红书证据记录 `trip_period`、`page_type`、`origin_kind`、`body_read`、`content_nature`、`experience_basis`、`independence_group`、`usage` 和 `ugc_status`。`page_type=note + origin_kind=original_note + body_read=true + content_nature=natural_experience + experience_basis=firsthand + usage=support` 构成体验配额基础；配额按不同 `independence_group` 计数。
+- `comment_status` 使用 `available_empty|available_nonempty|unavailable`。`available_empty` 必须有 `comment_count=0`，`available_nonempty` 使用正整数，`unavailable` 使用 `null`；评论可用性不影响一篇合格正文的原帖身份。
+- 每篇小红书原帖都使用统一 `read_audit`。该对象记录已注册 `provider`、契约版本、回读当时的 `access_status=available`、`source_note_id`、无 token 的 `canonical_url`、`fetched_at`、私有 `raw_snapshot_ref` 与实际字段路径。`source_note_id + canonical_url` 只用于稳定身份与去重；可见链接使用 `presentation_url`，并以 `access_verified_at + access_scope` 记录发布前的真实打开验收。作为聚合回答的后续佐证时，另外成对记录 `rechecked_at + recheck_receipt_ref`；回执使用 `research/xhs/<job>/rechecks/<receipt>.json`，精确包含该 note ID，作者与 `publisher` 一致，标题和作者与可检索的原帖快照一致。`read_audit.provider + adapter_version` 存在于 `original_note_access.providers[]`。交付时 `raw_snapshot_ref` 与可选的 `recheck_receipt_ref` 都必须在工作包目录内解析为存在且非空的真实文件；显式 fixture mode 仅用于单元测试。
+- `presentation_url` 应使用 Provider 当次返回的新鲜访问链接。实测失效时重新搜索取得新链接；仍无法验收时保留来源标签与内部笔记身份，可见文档省略可点链接。
+- 通用 `evidence.url` 继续服务官方页、天气和其他可追溯信源。小红书原帖中，v6.1 的 `url` 仅作兼容读取；v6.2 可见链接以 `presentation_url` 为准。
 - 收藏板、搜索页、主页和推广内容使用 `usage=discovery`，承担候选发现作用。
 - 易变事实的证据必须有 `checked_at`；图片必须引用 `claim_type=image` 的证据。
 
@@ -395,11 +493,16 @@
       "region_enabled": true,
       "reservation_enabled": true
     },
+    "tag_vocabulary": [
+      {"label": "建议上午", "kind": "objective", "synonyms": ["上午更适合"]},
+      {"label": "视野开阔", "kind": "subjective", "synonyms": ["景观好"]}
+    ],
     "records": [
       {
         "id": "P001",
         "sort_order": 10,
-        "selected": true,
+        "planning_role": "scheduled",
+        "suitability_note": "适合以湖滨步行为当日核心体验",
         "research_tier": "core",
         "city_id": "CITY002",
         "name": "具体地点名称",
@@ -457,13 +560,14 @@
 
 - `name` 是主键语义字段；`category` 是可扩展单选，不把类别锁死在景点、住宿、商场、美食。
 - 每条地点记录使用稳定 `city_id` 引用 `cities[].id`，作为 scope 归属、跨城问题覆盖与路线决策的城市口径。`region` 继续承担面向读者的地区展示与筛选。
-- `selected` 使用布尔值；时间线、入住、就餐、备选与决策关联的地点均使用 `selected=true` 的记录。
-- 已选择地点使用 `research_tier=core|standard|transport_only`。核心体验采用 `core`，普通 POI 采用 `standard`，分类为交通、交通枢纽、机场、车站、港口或高速入口的纯交通节点采用 `transport_only`。
-- core 地点绑定至少 2 篇、来自至少 2 位独立作者的合格小红书笔记；standard 地点绑定至少 1 篇独立作者笔记。每篇计数笔记均通过 `research.applications` 落到具体规划字段。
-- `tags` 是多选字符串数组，兼容客观指标与主观体验。
+- `planning_role` 使用 `scheduled|fallback|recommended`，并分别渲染为“已安排 / 备选 / 推荐”。时间线、入住和就餐只引用 `scheduled`；应急预案中的可执行替代地点使用 `fallback`；决策中未排入的合格候选使用 `fallback` 或 `recommended`。v6.1 `selected=true/false` 仅作兼容读取，true 规范化为 `scheduled`，false 需结合用途补齐为 `fallback/recommended`。
+- `suitability_note` 是面向用户的正向选择信息，说明适合的需求、时段、路线或触发条件；原始候选的排除原因只位于内部调研审计。
+- 地点收集的全部记录都使用 `research_tier=core|standard|transport_only`。核心体验采用 `core`，普通 POI 采用 `standard`，分类为交通、交通枢纽、机场、车站、港口或高速入口的纯交通节点采用 `transport_only`。
+- `scheduled/fallback` core 地点绑定至少 2 篇、来自至少 2 个 `independence_group` 的合格亲历小红书笔记；`scheduled/fallback` standard 地点绑定至少 1 篇合格亲历笔记。`recommended` 至少具备一条可信来源；其标签、攻略或适用情境含主观体验时，至少绑定 1 篇合格亲历 UGC。
+- `tags` 是多选字符串数组，兼容客观指标与主观体验。`places_database.tag_vocabulary` 保留规范词、类型 `objective|subjective` 和同义词映射；记录只使用规范词，并在发布前验证目标平台的选项规模。
 - 行程包含多个城市或地区时 `region_enabled=true`，每条记录必须有 `region`；单一区域时关闭并省略该字段。
 - 任一地点需要预约时 `reservation_enabled=true`，所有记录可有 `reservation`；全部无需预约时关闭并在平台数据库中省略该字段。
-- `parking_advice` 与 `images` 字段始终存在。core 地点配置至少 1 张图片，全部已选择 core/standard 地点的图片覆盖率达到 80% 以上；空数组地点在 `research.image_exceptions` 留下结构化记录。
+- `parking_advice` 与 `images` 字段始终存在。所有可发布记录都经过精确 POI 图片搜索和逐图归属；`scheduled/fallback` core 地点配置至少 1 张图片，全部 `scheduled/fallback` core/standard 地点的图片覆盖率达到 80% 以上。受该门禁约束的空数组地点在 `research.image_exceptions` 留下结构化检查记录；`recommended` 空图项保留在 `image_batch.failed_place_ids`，平台只展示空图片值。
 - `source_url` 是原始图片的溯源与重新获取入口，不作为任一平台的图片字段值。原帖/官方页面的阅读入口由对应 evidence `url` 独立保留。
 - `asset_ref` 是从工作包目录解析的相对本地路径，路径位于该目录之内。`asset` 保存从文件字节重新计算的 SHA-256、MIME、字节数与宽高；发布前将五项逐项与本地文件比对。受支持的资产格式为 PNG、JPEG、GIF 与 WebP。
 - `publication_rights.status` 使用 `user_owned|licensed|provider_permitted|user_directed_private_use`，同时记录非空 `basis`、`confirmed_at` 和平台 `scopes`。授权状态与目标平台匹配的资产进入发布包；其余图片作为调研参考并进入图片例外。
@@ -474,7 +578,7 @@
 - 小红书发布图使用 JSON/Markdown/HTML 原帖快照，`source_image_id` 实际出现在该快照中。泛路线、地区环境、同区域上下文和其他 POI 图不进入图片覆盖率。
 - 相同 `source_image_id`、本地资产 SHA-256、`asset_ref` 或规范化 `source_url` 默认只用于一个地点。酒店与其内部餐厅在官方证据确认图片主体是同一物理空间时使用共图例外。两条 image 共用 `shared_space_evidence_id`，该 official/fact evidence 包含 `shared_space: {relationship: "hotel_internal_venue", place_refs: [酒店ID, 餐厅ID], image_depicts: "shared_physical_space"}`，且 claim 明确写出两个地点名。
 - 没有合适图片时留空。
-- 具体景点、住宿、餐厅、商场和其他排程 POI 必须先存在于地点库。车站、机场、高速入口等纯交通节点可不入库。
+- 具体景点、住宿、餐厅、商场和其他排程 POI，以及决策中的可行地点候选，都必须先存在于地点收集。车站、机场、高速入口等纯交通节点可不入库。
 
 ## 7. 每日时间线
 
@@ -598,8 +702,8 @@
       "constraints": ["当日完成跨城移动"],
       "user_fixed": false,
       "alternatives": [
-        {"option": "07:00自驾", "pros": ["到达早"], "cons": ["需要早起"]},
-        {"option": "09:00高铁", "pros": ["驾驶负担低"], "cons": ["换乘增加"]}
+        {"option": "07:00自驾", "place_ids": [], "pros": ["到达早"], "cons": ["需要早起"]},
+        {"option": "09:00高铁", "place_ids": [], "pros": ["驾驶负担低"], "cons": ["换乘增加"]}
       ],
       "evidence_ids": ["E001"],
       "reason": "比较性理由",
@@ -630,6 +734,7 @@
 
 - 用户未指定的关键决策通常至少有两个可行候选；用户指定项使用 `user_fixed=true`，不伪造候选比较。
 - 每项决策用 `place_ids` 记录关联地点，并用 `experience_based` 标记是否依赖现场体验判断。
+- `alternatives[].place_ids` 记录该选项实际包含的 POI。非地点选项可为空数组；可行的酒店、餐厅、景点或商场候选必须回指地点收集，未排定者使用 `fallback/recommended`。
 - `experience_based=true` 时，`evidence_ids` 至少包含一篇合格小红书笔记，且该笔记的 `research.applications[].place_id` 与决策 `place_ids` 相交。
 - 每个关键决策必须包含目标、约束、证据、比较性理由、代价和置信度。
 - 理由只在 `Tips > 为什么这样安排` 渲染；不得写入每日左右栏。
@@ -700,5 +805,5 @@
 - Notion 地点库映射为 gallery，支出库映射为 table。
 - 飞书每次旅行创建独立 Base，含“地点收集”和“支出”两张表；无法稳定嵌入时文档只放对应视图链接，不维护普通表格副本。
 - Markdown 使用表格与图片做语义等价降级。
-- 三端的标题、日期、事件、天气、住宿、餐饮、决策、地点和支出必须保持同一语义；语义指纹包含每条支出的 `booking_url`。
+- 三端的标题、日期、事件、天气、住宿、餐饮、决策、地点和支出必须保持同一语义；语义指纹包含每条地点的 `planning_role + suitability_note`、每条支出的 `booking_url`。`update_control=partial` 时同时输出各 `frozen_sections` 的独立哈希。
 - 交付验证使用工作包真实路径运行 `validate_trip_plan.py packet <work-packet.json>`，以便对相对快照路径执行存在性、边界与内容核验。`fixture_mode` 只由单元测试显式调用，不是交付命令开关。

@@ -9,7 +9,7 @@
 3. 小红书优质 UGC：真实体验、标签、拍摄、停车、排队、点单、穿搭和避坑。
 4. 飞猪 FlyAI：机票、酒店、景点门票等可预订商品的实时候选、价格、商品图片与跳转链接。
 
-其他 OTA、点评站或额外渠道由用户授权后使用，并记录 `user_authorized_source=true` 与实际渠道。
+其他 OTA、点评站、榜单或额外渠道由用户授权后使用，并记录 `user_authorized_source=true` 与实际渠道。美团必吃榜、高德榜单等主要承担候选发现；保留榜单名、年份/版本、城市和精确门店，再用官方或亲历 UGC 核实计划中实际使用的信息。
 
 使用 FlyAI 前读取 [FlyAI 只读实时商品 Provider](providers/flyai.md)。已配置时，每次查询保留结构化入参、带时区查询时间、CLI/业务状态和原始 stdout/stderr 快照；当前不可用时记录状态，并使用用户当次授权的替代来源继续调研。所有路径只查询，不预订、不付款。
 
@@ -18,6 +18,7 @@
 - 用官方信息建立营业时间、价格、预约、政策、交通、安全和酒店权益的执行基线。
 - 用近期高质量 UGC 交叉核验事实；仅由 UGC 支撑的易变事实使用相应置信度，并加入临行复核项。
 - 用小红书自然体验笔记判断排队、动线、服务、拍摄、口味、穿搭与现场感受。
+- 榜单与热度可用于扩展原始发现池，不单独证明口味、排队、服务或“值得去”等体验结论。连锁品牌按具体门店匹配，榜单版本或年份无法确认时只作低置信发现线索。
 - 用 FlyAI 连接的飞猪商品库核验规划时点的机酒门票候选、动态价格与可预订链接；商品结果的查询时间、入参和业务状态进入动态库存审计。
 - 官方与 UGC 冲突时，同时保留执行基线和现场风险提示。
 - FlyAI 商品结果在机酒门票候选、价格和可预订性范围内使用高优先级；开放政策、预约规则、景区公告、酒店会员权益与安全要求继续以对应官方主体为执行基线。
@@ -31,7 +32,7 @@
 
 点点检索结果承担 discovery/synthesis 作用。页面暴露稳定单篇链接时，将其保存为 `recalled_notes`，claim 以 `recalled_note_ids` 引用；页面只提供聚合回答和综合数量时，保持 `recalled_notes=[]`，根据回答生成待查证 claim，再用 Redbook 在同 scope/topic 内搜索并逐篇回读原帖，claim 以 `corroborating_note_ids` 引用这些后续原帖的 `read_audit.source_note_id`。后续回读在 evidence 的 `read_audit` 中使用 `rechecked_at + recheck_receipt_ref` 保存可核验回执。Redbook 直搜结果保持在后续佐证链，不写入点点 `recalled_notes`。
 
-每个目的地 scope 至少保留一条点点目的地全景 claim 链，并保留跨城或总体路线的 route claim 链。链路可为“claim → 直接召回原帖”，也可为“聚合 claim → 后续 Redbook 佐证原帖”，最终都进入逐篇正文 evidence 与 scope 内已选 POI application。食物、住宿、停车等主题的完整性由合格原帖 evidence/application 验证，可来自点点链或 Redbook 直接调研。所有已选择 POI 仍按 core 2 篇、standard 1 篇完成独立原帖样本覆盖。
+每个目的地 scope 至少保留一条点点目的地全景 claim 链，并保留跨城或总体路线的 route claim 链。链路可为“claim → 直接召回原帖”，也可为“聚合 claim → 后续 Redbook 佐证原帖”，最终都进入逐篇正文 evidence 与 scope 内保留 POI application。食物、住宿、停车等主题的完整性由合格原帖 evidence/application 验证，可来自点点链或 Redbook 直接调研。`scheduled` POI 按 core 2 个独立组、standard 1 个独立组完成亲历原帖覆盖；其他保留地点按其可见结论完成分层证据。
 
 空结果或无可回读原帖的会话记为 `needs_refinement`，以 `refinement_reason` 记录收窄方向，并不完成对应检索。同一必需检索两次定向优化后仍无原帖时，进入 `blocked_user_action` 或请用户当次明确覆盖。`reported_synthesis_note_count` 仅记录平台声明的综合样本数，不进入 UGC 配额。
 
@@ -43,7 +44,7 @@
 
 小红书调研先探测当前环境中已授权、可回读的 Provider。通用版先引导用户在浏览器完成登录，再用 Redbook `whoami --json --chrome-profile <profile>` 获取非敏感身份摘要；检测成功时，按 [xiaohongshu-redbook.md](providers/xiaohongshu-redbook.md) 将其作为首选结构化 Provider，由 `search` / `board` 建立发现池，再以 `read` 取得单篇正文并完成证据记录。Redbook 启动失败时，允许定位其安装所用的 Node >=22 运行时，并在当前任务范围内修复 launcher 或 PATH；重跑 `whoami` 成功后再启用。结构化读取尚不可用时，按 [xiaohongshu-browser.md](providers/xiaohongshu-browser.md) 控制已登录浏览器执行只读回读。将每个探测结果写入 `research.original_note_access.providers[]`，并在 `selected_provider` 选择一个 `available` 适配器。
 
-将 Provider 返回值映射为证据字段：`note_id -> read_audit.source_note_id`、去除 query / fragment 的笔记链接 -> `read_audit.canonical_url`、当前可回读链接 -> `url`、初次回读时间 -> `read_audit.fetched_at`、原始私有快照 -> `read_audit.raw_snapshot_ref`、实际提取字段 -> `read_audit.field_paths`。单篇原帖使用 `origin_kind=original_note`；搜索页、收藏板和主页使用 `origin_kind=discovery_surface`。每个已注册 Provider 都提供等价的身份、回读时间、原始快照与字段来源信息。直接召回模式中，证据身份与点点快照及 `recalled_notes[]` 一致；聚合模式中，`corroborating_note_ids[]` 与后续 Redbook evidence 的 `read_audit.source_note_id` 一致，`rechecked_at` 严格晚于点点 `searched_at`，`recheck_receipt_ref` 指向当次回读回执。
+将 Provider 返回值映射为证据字段：`note_id -> read_audit.source_note_id`、去除 query / fragment 的笔记链接 -> `read_audit.canonical_url`、当前可打开的原帖链接 -> `presentation_url`、访问实测时间/范围 -> `access_verified_at + access_scope`、初次回读时间 -> `read_audit.fetched_at`、原始私有快照 -> `read_audit.raw_snapshot_ref`、实际提取字段 -> `read_audit.field_paths`。`canonical_url` 与 `source_note_id` 只承担稳定身份和去重；面向读者的链接使用发布前在对应平台/会话实测通过的 `presentation_url`。单篇原帖使用 `origin_kind=original_note`；搜索页、收藏板和主页使用 `origin_kind=discovery_surface`。每个已注册 Provider 都提供等价的身份、回读时间、原始快照与字段来源信息。直接召回模式中，证据身份与点点快照及 `recalled_notes[]` 一致；聚合模式中，`corroborating_note_ids[]` 与后续 Redbook evidence 的 `read_audit.source_note_id` 一致，`rechecked_at` 严格晚于点点 `searched_at`，`recheck_receipt_ref` 指向当次回读回执。
 
 `read_audit.raw_snapshot_ref` 是交付证据而非占位字符串。交付验证从工作包所在目录解析该相对路径，并要求快照文件存在、非空且不逃出工作包目录。聚合链的 `recheck_receipt_ref` 使用 `research/xhs/<job>/rechecks/<receipt>.json`，交付时同样存在且非空；回执的 provider、adapter version、回读时间和唯一 note ID 与 evidence 一致，作者与 `publisher` 一致，标题与作者也出现在原帖快照中。小红书图片证据使用可检索的 JSON/Markdown/HTML 原帖快照，使 `source_image_id` 可与快照中的 `image_list.file_id` 核对。
 
@@ -56,7 +57,9 @@
 | 字段 | 要求 |
 |---|---|
 | `publisher` | 独立作者名称 |
-| `url` | 可回读的单篇正文链接 |
+| `presentation_url` | 发布前在目标访问范围实测可打开的单篇正文链接 |
+| `access_verified_at` | 面向读者链接的最近实测时间 |
+| `access_scope` | 实测时的访问范围，例如当前已登录浏览器会话 |
 | `published_at` | 笔记发布时间 |
 | `checked_at` | 本次核验日期 |
 | `trip_period` | 作者旅行时段或季节 |
@@ -66,17 +69,21 @@
 | `content_nature` | `natural_experience` 或 `promotional` |
 | `usage` | 支撑规划为 `support`，发现候选为 `discovery` |
 | `ugc_status` | `single_report` / `corroborated` / `promotional` |
+| `experience_basis` | `firsthand` / `pre_trip_list` / `aggregation` / `repost` / `unknown`；体验配额只统计 `firsthand` |
+| `independence_group` | 同一旅行、素材或转载链的近重复笔记共用同一组 ID |
+| `comment_status` | `available_empty` / `available_nonempty` / `unavailable`，区分真实 0 条与读取不可用 |
+| `comment_count` | 已确认为空时是 0，已确认有评论时是正整数，不可用时为 `null` |
 | `read_audit` | 已注册 Provider 完成逐篇回读的身份、时间、快照与字段路径 |
 
 收藏板、搜索页与用户主页承担地点发现入口，记录为 `page_type=collection|search|profile` 与 `usage=discovery`。推广内容同样承担候选发现作用。以 `usage=support` 的自然体验单篇笔记组成规划证据配额。
 
-对每个已选择、非纯交通地点执行以下覆盖要求：
+对每个 `scheduled`、非纯交通地点执行以下覆盖要求：
 
-- `research_tier=core`：至少 2 篇、来自至少 2 位独立作者的合格笔记。
-- `research_tier=standard`：至少 1 篇、来自至少 1 位独立作者的合格笔记。
-- `research_tier=transport_only`：用于车站、机场、高速入口等纯交通节点；UGC 覆盖率以已选择的 core/standard 地点为分母。
+- `research_tier=core`：至少 2 篇、来自至少 2 个 `independence_group` 的合格亲历笔记。
+- `research_tier=standard`：至少 1 篇、来自至少 1 个 `independence_group` 的合格亲历笔记。
+- `research_tier=transport_only`：用于车站、机场、高速入口等纯交通节点；严格 UGC 覆盖率以 `scheduled` core/standard 地点为分母。
 
-为每个合格结论建立 `research.applications[]` 记录，把笔记应用到 `tag`、`guide`、`parking`、`selection`、`timing`、`meal`、`lodging` 或 `image`。直接原帖的应用类型不能唯一表达主题时，使用 `research_topic` 明确 `overview|route|lodging|food|parking|ticket|scenario`；与点点 claim 共用时与该 claim topic 一致。每个已选择的 core/standard 地点至少拥有一条研究应用，形成“笔记 → 结论 → 地点 → 规划”的闭环。
+为每个合格结论建立 `research.applications[]` 记录，把笔记应用到 `tag`、`guide`、`parking`、`selection`、`timing`、`meal`、`lodging` 或 `image`。直接原帖的应用类型不能唯一表达主题时，使用 `research_topic` 明确 `overview|route|lodging|food|parking|ticket|scenario`；与点点 claim 共用时与该 claim topic 一致。每个 `scheduled` core/standard 地点至少拥有一条研究应用，形成“笔记 → 结论 → 地点 → 规划”的闭环。`fallback/recommended` 展示主观体验时同样建立至少一条亲历 UGC 应用。
 
 体验型决策记录 `experience_based=true` 和 `place_ids`，并引用至少一篇与这些地点相交的合格小红书笔记。
 
@@ -96,8 +103,9 @@
 
 - 图片候选来自官方、合格 UGC 或 FlyAI 返回的飞猪商品图片，并绑定 `claim_type=image` 的来源证据。
 - core 地点配置至少 1 张可发布图片，覆盖率为 100%。
-- 所有已选择 core/standard 地点的图片覆盖率达到 80% 以上。
-- 为暂未配置图片的地点，在 `research.image_exceptions` 记录原因与已检查来源链接。
+- 所有 `scheduled` core/standard 地点的图片覆盖率达到 80% 以上。
+- 地点收集中的每条记录都进入精确 POI 图片流程。暂无合适图片时，可见图片留空，并在 `research.image_exceptions` 记录原因与已检查来源链接。
+- 用 `research.image_batch` 记录全库处理进度。已找到合格资产的地点进入 `verified_place_ids`；已完成搜索与校验但无可用图片的地点进入 `failed_place_ids`。两者均代表流程已执行，只有 `status=complete` 才结束调研。
 - 每个地点选择 1–3 张能确认地点一致、具备信息价值且可稳定使用的图片。
 - FlyAI 图片保留商品结果 ID、商品名、城市、查询时间和原始字段路径；它是地点图片来源之一，与官方及 UGC 图片共同进入候选池。
 - 图片覆盖率只统计通过来源类型、来源 URL、原始快照、POI 指向与跨地点去重门禁的图片。`matched_place_name` 和 `visual_review` 是复核记录，与可验证来源链共同使用。
@@ -163,6 +171,6 @@ python3 scripts/materialize_image_assets.py <work-packet.json> \
 | `checked_at` | 核验日期 |
 | `confidence` | `high` / `medium` / `low` |
 
-最终交付同时报告：已读单篇笔记数、合格笔记数、推广排除数、已选择地点 UGC 覆盖率、图片覆盖率和待用户协助项。
+最终交付同时报告：已读单篇笔记数、合格亲历笔记数、独立组数、推广排除数、`scheduled` 地点 UGC 覆盖率、保留地点数与角色分布、图片覆盖率和待用户协助项。
 
 FlyAI 的商品、价格、库存线索、图片和跳转链接写入 `travel_inventory`，保留查询时间、原始字段路径与私有 Provider 快照。图片归属等需进入可发布证据链的 claim 使用 `source_type=commercial_inventory` 与 `channel=flyai`，并在用户准备预订时复核易变字段。

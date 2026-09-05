@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate travel work-packet v6.0/v6.1 and deterministic platform renderings."""
+"""Validate travel work-packet v6.0-v6.2 and deterministic platform renderings."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from materialize_image_assets import (
     ImageAssetError,
     validate_asset_contract,
 )
-from weather_lookup import weather_emoji
+from weather_lookup import WeatherLookupError, resolve_city, weather_emoji
 
 
 TOP_LEVEL_FIELDS = (
@@ -52,10 +52,17 @@ WEATHER_STATUSES = {
     "omitted_past_date",
     "unavailable",
 }
-ALLOWED_CHANNELS = {"website", "wechat", "xiaohongshu", "flyai"}
-ALLOWED_SOURCE_TYPES = {"official", "ugc", "commercial_inventory"}
+ALLOWED_CHANNELS = {
+    "website",
+    "wechat",
+    "xiaohongshu",
+    "flyai",
+    "meituan",
+    "amap",
+}
+ALLOWED_SOURCE_TYPES = {"official", "ugc", "commercial_inventory", "ranking"}
 ALLOWED_EXPENSE_STATUS = {"待办", "已完成"}
-SUPPORTED_PACKET_VERSIONS = {"6.0", "6.1"}
+SUPPORTED_PACKET_VERSIONS = {"6.0", "6.1", "6.2"}
 PREFERENCE_SNAPSHOT_STATUSES = {"not_configured", "loaded", "unavailable"}
 PREFERENCE_SOURCES = {"current_request", "user_document", "profile_default"}
 PREFERENCE_PACKET_FORBIDDEN_KEYS = {
@@ -82,6 +89,35 @@ PRIVATE_LOCATION_RE = re.compile(
 )
 MEAL_TYPES = {"breakfast", "lunch", "dinner"}
 RESEARCH_TIERS = {"core", "standard", "transport_only"}
+PLANNING_ROLES = {"scheduled", "fallback", "recommended"}
+STRICT_RESEARCH_ROLES = {"scheduled", "fallback"}
+PLANNING_ROLE_LABELS = {
+    "scheduled": "已安排",
+    "fallback": "备选",
+    "recommended": "推荐",
+}
+UPDATE_SECTIONS = {
+    "profile",
+    "intake",
+    "trip",
+    "cities",
+    "workflow",
+    "research",
+    "travel_inventory",
+    "evidence",
+    "places_database",
+    "days",
+    "decisions",
+    "tips",
+    "checklist",
+    "expenses_database",
+    "title",
+    "sources_checked_at",
+}
+TRANSPORT_BOOKING_KINDS = {"flight", "train", "self_drive", "rental_car", "coach", "ferry", "other"}
+TRANSPORT_BOOKING_STATUSES = {"planned", "booked", "completed", "cancelled"}
+TRAVELER_ROLES = {"primary", "companion"}
+IMAGE_BATCH_STATUSES = {"complete", "partial", "not_run"}
 PURE_TRANSPORT_CATEGORIES = {"交通", "交通枢纽", "机场", "车站", "港口", "高速入口"}
 RESEARCH_APPLICATION_TARGETS = {
     "tag",
@@ -94,6 +130,14 @@ RESEARCH_APPLICATION_TARGETS = {
     "image",
 }
 XHS_PAGE_TYPES = {"note", "collection", "search", "profile"}
+XHS_EXPERIENCE_BASES = {"firsthand", "pre_trip_list", "aggregation", "repost", "unknown"}
+XHS_COMMENT_STATUSES = {"available_empty", "available_nonempty", "unavailable"}
+XHS_ACCESS_SCOPES = {
+    "public",
+    "logged_in_browser",
+    "logged_in_chrome_profile",
+    "provider_session",
+}
 TIMELINE_FORBIDDEN = re.compile(r"选择理由|安排理由|为什么这样安排|Plan\s*B|备用路线|备选酒店|备选餐厅", re.I)
 SIDEBAR_FORBIDDEN = re.compile(r"待办|选择理由|安排理由|为什么这样安排|取舍|Plan\s*B", re.I)
 PLACEHOLDER_RE = re.compile(r"\{\{[^{}]+\}\}|\{[A-Z][A-Z0-9_]*\}|\bTODO\b|xx:xx|\?\?\?|？？？", re.I)
@@ -263,6 +307,62 @@ def _nonempty(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
+def _legacy_role_refs(packet: dict[str, Any]) -> tuple[set[str], set[str]]:
+    """Return scheduled and fallback refs inferred from a v6.0/v6.1 packet."""
+    scheduled: set[str] = set()
+    fallback: set[str] = set()
+    for day in packet.get("days", []):
+        if not isinstance(day, dict):
+            continue
+        for event in day.get("timeline", []):
+            if isinstance(event, dict) and event.get("place_ref"):
+                scheduled.add(str(event["place_ref"]))
+        sidebar = day.get("sidebar", {})
+        if not isinstance(sidebar, dict):
+            continue
+        lodging = sidebar.get("lodging", {})
+        if isinstance(lodging, dict):
+            if lodging.get("place_ref"):
+                scheduled.add(str(lodging["place_ref"]))
+            alternative = lodging.get("alternative")
+            if isinstance(alternative, dict) and alternative.get("place_ref"):
+                fallback.add(str(alternative["place_ref"]))
+        for meal in sidebar.get("meals", []):
+            if not isinstance(meal, dict):
+                continue
+            if meal.get("place_ref"):
+                scheduled.add(str(meal["place_ref"]))
+            alternative = meal.get("alternative")
+            if isinstance(alternative, dict) and alternative.get("place_ref"):
+                fallback.add(str(alternative["place_ref"]))
+    for decision in packet.get("decisions", []):
+        if not isinstance(decision, dict):
+            continue
+        for alternative in decision.get("alternatives", []):
+            if isinstance(alternative, dict) and alternative.get("place_ref"):
+                fallback.add(str(alternative["place_ref"]))
+    fallback -= scheduled
+    return scheduled, fallback
+
+
+def _planning_role(packet: dict[str, Any], place_id: str, place: dict[str, Any]) -> str:
+    """Resolve a public place role while preserving v6.0/v6.1 semantics."""
+    if packet.get("schema_version") == "6.2":
+        role = str(place.get("planning_role") or "").strip()
+        return role if role in PLANNING_ROLES else ""
+    scheduled, fallback = _legacy_role_refs(packet)
+    if place_id in scheduled:
+        return "scheduled"
+    if place_id in fallback:
+        return "fallback"
+    return "recommended"
+
+
+def _place_refs_by_role(packet: dict[str, Any]) -> tuple[set[str], set[str]]:
+    """Return references that make a place scheduled or a concrete fallback."""
+    return _legacy_role_refs(packet)
+
+
 def _credential_field_paths(value: Any, location: str) -> list[str]:
     """Return nested field paths whose key names indicate stored credentials."""
     matches: list[str] = []
@@ -377,6 +477,7 @@ def _qualifying_xhs_note(item: dict[str, Any]) -> bool:
         and item.get("origin_kind") == "original_note"
         and item.get("body_read") is True
         and item.get("content_nature") == "natural_experience"
+        and item.get("experience_basis", "firsthand") == "firsthand"
         and item.get("usage") == "support"
         and item.get("ugc_status") != "promotional"
         and _xhs_evidence_identity(item) is not None
@@ -392,6 +493,7 @@ def _qualifying_xhs_image(item: dict[str, Any]) -> bool:
         and item.get("origin_kind") == "original_note"
         and item.get("body_read") is True
         and item.get("content_nature") == "natural_experience"
+        and item.get("experience_basis", "firsthand") == "firsthand"
         and item.get("usage") == "support"
         and item.get("ugc_status") != "promotional"
         and _xhs_evidence_identity(item) is not None
@@ -719,7 +821,7 @@ def _validate_profile(packet: dict[str, Any], report: Report) -> None:
         report.error("intake.status", "发布前必须是 ready")
     lodging_status = intake.get("lodging_preference_status")
     allowed_lodging_statuses = {"provided", "profile_default", "not_applicable", "needs_user_input"}
-    if packet.get("schema_version") == "6.1":
+    if packet.get("schema_version") in {"6.1", "6.2"}:
         allowed_lodging_statuses.add("user_document")
     if lodging_status not in allowed_lodging_statuses:
         report.error("intake.lodging_preference_status", "枚举值无效")
@@ -730,7 +832,7 @@ def _validate_profile(packet: dict[str, Any], report: Report) -> None:
     if intake.get("status") == "ready" and not targets:
         report.error("profile.output_policy.targets", "发布前必须已解析至少一个交付目标")
 
-    if packet.get("schema_version") != "6.1":
+    if packet.get("schema_version") not in {"6.1", "6.2"}:
         return
 
     snapshot = _require_object(profile.get("preference_snapshot"), "profile.preference_snapshot", report)
@@ -852,6 +954,129 @@ def _validate_workflow(packet: dict[str, Any], report: Report) -> None:
         report.error("workflow", "必须先完成调研，再完成规划")
 
 
+def _validate_update_control(packet: dict[str, Any], report: Report) -> None:
+    """Protect frozen sections during partial document updates."""
+    if packet.get("schema_version") != "6.2":
+        return
+    control = _require_object(packet.get("update_control"), "update_control", report)
+    mode = control.get("mode")
+    if mode not in {"full", "partial"}:
+        report.error("update_control.mode", "必须是 full 或 partial")
+    allowed = _require_list(control.get("allowed_sections"), "update_control.allowed_sections", report)
+    frozen = _require_list(control.get("frozen_sections"), "update_control.frozen_sections", report)
+    for field_name, values in (("allowed_sections", allowed), ("frozen_sections", frozen)):
+        if len(values) != len(set(values)):
+            report.error(f"update_control.{field_name}", "章节不得重复")
+        invalid = sorted(str(value) for value in values if value not in UPDATE_SECTIONS)
+        if invalid:
+            report.error(
+                f"update_control.{field_name}",
+                "包含不可识别的章节: " + ", ".join(invalid),
+            )
+    overlap = sorted(set(allowed) & set(frozen))
+    if overlap:
+        report.error("update_control", "可修改与冻结章节不得重叠: " + ", ".join(overlap))
+    hashes = _require_object(
+        control.get("baseline_section_sha256"),
+        "update_control.baseline_section_sha256",
+        report,
+    )
+    if mode == "full":
+        if frozen or hashes:
+            report.error("update_control", "full 更新使用空冻结集与空基线哈希")
+        if set(allowed) != UPDATE_SECTIONS:
+            report.error("update_control.allowed_sections", "full 更新声明全部可发布章节")
+    elif mode == "partial":
+        if not allowed:
+            report.error("update_control.allowed_sections", "partial 更新至少允许一个章节")
+        if not frozen:
+            report.error("update_control.frozen_sections", "partial 更新至少冻结一个章节")
+        if set(hashes) != set(frozen):
+            report.error(
+                "update_control.baseline_section_sha256",
+                "partial 更新需为每个冻结章节保存基线哈希",
+            )
+    for section, digest in hashes.items():
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            report.error(
+                f"update_control.baseline_section_sha256.{section}",
+                "必须是 64 位小写 SHA-256",
+            )
+            continue
+        if section in frozen:
+            current_payload = json.dumps(
+                packet.get(section),
+                ensure_ascii=False,
+                sort_keys=True,
+                separators=(",", ":"),
+            )
+            current_digest = hashlib.sha256(current_payload.encode("utf-8")).hexdigest()
+            if current_digest != digest:
+                report.error(
+                    f"update_control.baseline_section_sha256.{section}",
+                    "冻结章节已偏离确认时的基线内容",
+                )
+
+
+def _validate_trip_structure(
+    packet: dict[str, Any], cities: dict[str, dict[str, Any]], report: Report
+) -> None:
+    """Validate traveler-specific routing without breaking legacy summaries."""
+    trip = _require_object(packet.get("trip"), "trip", report)
+    for field_name in ("origin_city_id",):
+        ref = trip.get(field_name)
+        if ref not in cities:
+            report.error(f"trip.{field_name}", "必须引用 cities 中的城市")
+    _refs(trip.get("destination_city_ids"), cities, "trip.destination_city_ids", report)
+    travelers_value = trip.get("travelers")
+    if packet.get("schema_version") != "6.2":
+        if not (_nonempty(travelers_value) or isinstance(travelers_value, list)):
+            report.error("trip.travelers", "必须记录同行人信息")
+        return
+
+    traveler_rows = _require_list(travelers_value, "trip.travelers", report)
+    travelers = _index_unique(traveler_rows, "trip.travelers", report)
+    if not travelers:
+        report.error("trip.travelers", "v6.2 至少记录一位结构化旅行者")
+    primary_count = 0
+    for traveler_id, traveler in travelers.items():
+        location = f"trip.travelers[{traveler_id}]"
+        if not _nonempty(traveler.get("name")):
+            report.error(f"{location}.name", "必填")
+        role = traveler.get("role")
+        if role not in TRAVELER_ROLES:
+            report.error(f"{location}.role", "必须是 primary 或 companion")
+        primary_count += int(role == "primary")
+        for field_name in ("origin_city_id", "return_city_id"):
+            if traveler.get(field_name) not in cities:
+                report.error(f"{location}.{field_name}", "必须引用 cities 中的城市")
+    if primary_count != 1:
+        report.error("trip.travelers", "必须且只能有一位 primary 旅行者")
+
+    bookings = _index_unique(
+        _require_list(trip.get("transport_bookings"), "trip.transport_bookings", report),
+        "trip.transport_bookings",
+        report,
+    )
+    for booking_id, booking in bookings.items():
+        location = f"trip.transport_bookings[{booking_id}]"
+        if booking.get("kind") not in TRANSPORT_BOOKING_KINDS:
+            report.error(f"{location}.kind", "交通类型枚举值无效")
+        if booking.get("status") not in TRANSPORT_BOOKING_STATUSES:
+            report.error(f"{location}.status", "交通预订状态枚举值无效")
+        traveler_ids = _require_list(booking.get("traveler_ids"), f"{location}.traveler_ids", report)
+        if not traveler_ids:
+            report.error(f"{location}.traveler_ids", "至少关联一位旅行者")
+        _refs(traveler_ids, travelers, f"{location}.traveler_ids", report)
+        for field_name in ("departure_city_id", "arrival_city_id"):
+            if booking.get(field_name) not in cities:
+                report.error(f"{location}.{field_name}", "必须引用 cities 中的城市")
+        departed = _parse_datetime(booking.get("depart_at"), f"{location}.depart_at", report)
+        arrived = _parse_datetime(booking.get("arrive_at"), f"{location}.arrive_at", report)
+        if departed and arrived and arrived < departed:
+            report.error(location, "到达时间不得早于出发时间")
+
+
 def _validate_evidence(
     packet: dict[str, Any], context: ValidationContext, report: Report
 ) -> dict[str, dict[str, Any]]:
@@ -891,6 +1116,16 @@ def _validate_evidence(
             report.error(location, "commercial_inventory 证据使用 flyai 渠道")
         if channel == "flyai" and source_type != "commercial_inventory":
             report.error(location, "flyai 渠道证据使用 commercial_inventory 来源类型")
+        if source_type == "ranking":
+            if item.get("user_authorized_source") is not True:
+                report.error(location, "榜单来源由用户授权后用于候选发现")
+            if channel not in {"meituan", "amap"}:
+                report.error(f"{location}.channel", "榜单证据使用 meituan 或 amap 渠道")
+            if item.get("claim_type") != "fact" or item.get("usage") != "discovery":
+                report.error(location, "榜单仅记录可核验的入选事实并用于 discovery")
+            for field_name in ("ranking_name", "ranking_edition", "ranking_city", "ranked_place_name"):
+                if not _nonempty(item.get(field_name)):
+                    report.error(f"{location}.{field_name}", "榜单发现必须精确记录榜单、版本、城市和地点")
         if source_type == "ugc" and channel == "xiaohongshu":
             if item.get("ugc_status") not in {"corroborated", "single_report", "promotional"}:
                 report.error(f"{location}.ugc_status", "小红书证据必须记录 UGC 质量状态")
@@ -911,6 +1146,84 @@ def _validate_evidence(
                     _canonical_url(item["url"])
                 ):
                     report.error(f"{location}.url", "单篇笔记必须使用可回读的小红书正文链接")
+                if packet.get("schema_version") == "6.2":
+                    experience_basis = item.get("experience_basis")
+                    if experience_basis not in XHS_EXPERIENCE_BASES:
+                        report.error(
+                            f"{location}.experience_basis",
+                            "必须是 firsthand / pre_trip_list / aggregation / repost / unknown",
+                        )
+                    if not _nonempty(item.get("independence_group")):
+                        report.error(
+                            f"{location}.independence_group",
+                            "必须为同一次旅行、素材或转载链记录独立组",
+                        )
+
+                    comment_status = item.get("comment_status")
+                    comment_count = item.get("comment_count")
+                    if comment_status not in XHS_COMMENT_STATUSES:
+                        report.error(
+                            f"{location}.comment_status",
+                            "必须是 available_empty / available_nonempty / unavailable",
+                        )
+                    elif comment_status == "available_empty":
+                        if isinstance(comment_count, bool) or comment_count != 0:
+                            report.error(
+                                f"{location}.comment_count",
+                                "available_empty 必须明确记录 0",
+                            )
+                    elif comment_status == "available_nonempty":
+                        if (
+                            isinstance(comment_count, bool)
+                            or not isinstance(comment_count, int)
+                            or comment_count <= 0
+                        ):
+                            report.error(
+                                f"{location}.comment_count",
+                                "available_nonempty 必须记录正整数",
+                            )
+                    elif comment_count is not None:
+                        report.error(
+                            f"{location}.comment_count",
+                            "评论读取不可用时使用 null，不将失败解释为 0 条",
+                        )
+
+                    presentation_url = item.get("presentation_url")
+                    access_verified_at = item.get("access_verified_at")
+                    access_scope = item.get("access_scope")
+                    if _nonempty(presentation_url):
+                        if not URL_RE.match(str(presentation_url)):
+                            report.error(
+                                f"{location}.presentation_url",
+                                "必须是发布前实际打开的小红书 HTTP(S) 链接",
+                            )
+                        presentation_note_id = _xhs_note_id_from_url(presentation_url)
+                        audit = item.get("read_audit")
+                        source_note_id = (
+                            str(audit.get("source_note_id") or "").strip()
+                            if isinstance(audit, dict)
+                            else ""
+                        )
+                        if not presentation_note_id or presentation_note_id != source_note_id:
+                            report.error(
+                                f"{location}.presentation_url",
+                                "必须与稳定笔记身份指向同一篇原帖",
+                            )
+                        _parse_datetime(
+                            access_verified_at,
+                            f"{location}.access_verified_at",
+                            report,
+                        )
+                        if access_scope not in XHS_ACCESS_SCOPES:
+                            report.error(
+                                f"{location}.access_scope",
+                                "必须记录 public / logged_in_browser / logged_in_chrome_profile / provider_session",
+                            )
+                    elif access_verified_at is not None or access_scope is not None:
+                        report.error(
+                            f"{location}.presentation_url",
+                            "没有可用展示链接时，访问时间与范围同时使用 null",
+                        )
             if page_type != "note" and item.get("usage") != "discovery":
                 report.error(f"{location}.usage", "收藏板、搜索页和用户主页仅用于发现地点")
             if item.get("ugc_status") == "promotional" or item.get("content_nature") == "promotional":
@@ -1365,6 +1678,7 @@ def _validate_places(
     rows = _require_list(database.get("records"), "places_database.records", report)
     index = _index_unique(rows, "places_database.records", report)
     names: set[str] = set()
+    all_tags: set[str] = set()
     any_reservation = False
     image_entries: list[dict[str, Any]] = []
     target_scope_map = {
@@ -1378,6 +1692,45 @@ def _validate_places(
         for target in output_targets
         if target in target_scope_map
     }
+    tag_option_limit = policy.get("tag_option_limit", 100)
+    if (
+        not isinstance(tag_option_limit, int)
+        or isinstance(tag_option_limit, bool)
+        or tag_option_limit < 1
+        or tag_option_limit > 100
+    ):
+        report.error(
+            "places_database.field_policy.tag_option_limit",
+            "必须是 1–100 的整数",
+        )
+        tag_option_limit = 100
+    synonym_policy = policy.get("tag_synonyms", {})
+    if not isinstance(synonym_policy, dict):
+        report.error("places_database.field_policy.tag_synonyms", "必须是 canonical -> aliases object")
+        synonym_policy = {}
+    tag_aliases: dict[str, str] = {}
+    for canonical, aliases_value in synonym_policy.items():
+        if not _nonempty(canonical):
+            report.error("places_database.field_policy.tag_synonyms", "规范标签必须是非空字符串")
+            continue
+        aliases = _require_list(
+            aliases_value,
+            f"places_database.field_policy.tag_synonyms.{canonical}",
+            report,
+        )
+        for position, alias in enumerate(aliases):
+            if not _nonempty(alias) or alias == canonical:
+                report.error(
+                    f"places_database.field_policy.tag_synonyms.{canonical}[{position}]",
+                    "同义词必须是不同于规范标签的非空字符串",
+                )
+                continue
+            if alias in tag_aliases and tag_aliases[alias] != canonical:
+                report.error(
+                    f"places_database.field_policy.tag_synonyms.{canonical}[{position}]",
+                    f"同义词已映射到 {tag_aliases[alias]}",
+                )
+            tag_aliases[str(alias)] = str(canonical)
     for identifier, item in index.items():
         location = f"places_database.records[{identifier}]"
         for field_name in ("name", "category"):
@@ -1394,13 +1747,32 @@ def _validate_places(
                 f"{location}.city_id",
                 "city_id 必须引用 cities 中的稳定城市 ID",
             )
-        if not isinstance(item.get("selected"), bool):
+        role = _planning_role(packet, identifier, item)
+        if packet.get("schema_version") == "6.2":
+            if item.get("planning_role") not in PLANNING_ROLES:
+                report.error(
+                    f"{location}.planning_role",
+                    "必须是 scheduled / fallback / recommended",
+                )
+            if not _nonempty(item.get("suitability_note")):
+                report.error(f"{location}.suitability_note", "必须说明适用情境")
+            if "selected" in item:
+                if not isinstance(item.get("selected"), bool):
+                    report.error(f"{location}.selected", "兼容字段 selected 必须是布尔值")
+                elif item.get("selected") is not (role in STRICT_RESEARCH_ROLES):
+                    report.error(
+                        f"{location}.selected",
+                        "兼容字段需与 planning_role 一致：scheduled/fallback=true，recommended=false",
+                    )
+        elif not isinstance(item.get("selected"), bool):
             report.error(f"{location}.selected", "必须用布尔值标记是否进入行程")
-        if item.get("selected") is True and item.get("research_tier") not in RESEARCH_TIERS:
-            report.error(f"{location}.research_tier", "已选择地点必须标记 core / standard / transport_only")
         if (
-            item.get("selected") is True
-            and item.get("research_tier") == "transport_only"
+            packet.get("schema_version") == "6.2"
+            or item.get("selected") is True
+        ) and item.get("research_tier") not in RESEARCH_TIERS:
+            report.error(f"{location}.research_tier", "公开地点必须标记 core / standard / transport_only")
+        if (
+            item.get("research_tier") == "transport_only"
             and item.get("category") not in PURE_TRANSPORT_CATEGORIES
         ):
             report.error(f"{location}.research_tier", "transport_only 仅用于纯交通节点")
@@ -1411,6 +1783,16 @@ def _validate_places(
         tags = _require_list(item.get("tags"), f"{location}.tags", report)
         if not tags or not all(_nonempty(tag) for tag in tags):
             report.error(f"{location}.tags", "必须至少有一个有效标签")
+        normalized_tags = [str(tag).strip() for tag in tags if _nonempty(tag)]
+        if len(normalized_tags) != len(set(normalized_tags)):
+            report.error(f"{location}.tags", "同一地点的标签不得重复")
+        all_tags.update(normalized_tags)
+        for position, tag in enumerate(normalized_tags):
+            if tag in tag_aliases:
+                report.error(
+                    f"{location}.tags[{position}]",
+                    f"使用规范标签“{tag_aliases[tag]}”",
+                )
         if policy.get("region_enabled") and not _nonempty(item.get("region")):
             report.error(f"{location}.region", "已启用地区字段时每条地点都必填")
         if not policy.get("region_enabled") and "region" in item:
@@ -1454,14 +1836,18 @@ def _validate_places(
         report.error("places_database.field_policy.reservation_enabled", "任一地点需预约时必须启用")
     if not any_reservation and policy.get("reservation_enabled") is True:
         report.error("places_database.field_policy.reservation_enabled", "全部无需预约时应省略该字段")
-    itinerary_city_ids = {
-        city_id
-        for day in packet.get("days", [])
-        if isinstance(day, dict)
-        for city_id in day.get("city_sequence", [])
+    if len(all_tags) > tag_option_limit:
+        report.error(
+            "places_database.records.tags",
+            f"标签选项数 {len(all_tags)} 超过上限 {tag_option_limit}，需先合并同义词",
+        )
+    published_city_ids = {
+        str(item.get("city_id"))
+        for item in index.values()
+        if _nonempty(item.get("city_id"))
     }
-    if len(itinerary_city_ids) > 1 and policy.get("region_enabled") is not True:
-        report.error("places_database.field_policy.region_enabled", "多城市或多地区行程必须启用地区字段")
+    if len(published_city_ids) > 1 and policy.get("region_enabled") is not True:
+        report.error("places_database.field_policy.region_enabled", "公开地点涵盖多城市时必须启用地区字段")
     entries_by_identity: dict[tuple[str, str], list[dict[str, Any]]] = {}
     for entry in image_entries:
         identity = entry["identity"]
@@ -1499,10 +1885,25 @@ def _validate_cities(packet: dict[str, Any], report: Report) -> dict[str, dict[s
             code = str(item.get("weather_code") or "")
             if not re.fullmatch(r"\d{9}", code):
                 report.error(f"{location}.weather_code", "中国城市必须使用 9 位城市级代码")
+            elif _nonempty(item.get("weather_city_name")):
+                try:
+                    resolved = resolve_city(
+                        str(item["weather_city_name"]),
+                        str(item.get("province") or "") or None,
+                    )
+                except WeatherLookupError as exc:
+                    report.error(f"{location}.weather_city_name", f"城市代码库无法解析: {exc}")
+                else:
+                    if resolved.get("code") != code:
+                        report.error(
+                            f"{location}.weather_code",
+                            f"与城市代码库不一致：{resolved.get('display_name')} 应为 {resolved.get('code')}",
+                        )
     return index
 
 
 def _validate_alternative(
+    packet: dict[str, Any],
     alternative: Any,
     location: str,
     places: dict[str, dict[str, Any]],
@@ -1520,8 +1921,8 @@ def _validate_alternative(
         report.error(f"{location}.place_ref", "引用的备选地点不存在")
     elif ref and places[ref].get("category") != expected_category:
         report.error(f"{location}.place_ref", f"备选地点分类必须是{expected_category}")
-    elif ref and places[ref].get("selected") is not True:
-        report.error(f"{location}.place_ref", "备选地点必须标记 selected=true")
+    elif ref and _planning_role(packet, str(ref), places[ref]) not in {"scheduled", "fallback"}:
+        report.error(f"{location}.place_ref", "具体备选地点必须标记 planning_role=fallback")
 
 
 def _validate_weather(
@@ -1725,8 +2126,10 @@ def _validate_days(
             if place_ref:
                 if place_ref not in places:
                     report.error(f"{event_location}.place_ref", "引用的地点不存在")
-                elif places[place_ref].get("selected") is not True:
-                    report.error(f"{event_location}.place_ref", "排程地点必须是候选库中已选择记录")
+                elif _planning_role(packet, str(place_ref), places[place_ref]) != "scheduled":
+                    report.error(f"{event_location}.place_ref", "排程地点必须标记 planning_role=scheduled")
+                elif "selected" in places[place_ref] and places[place_ref].get("selected") is not True:
+                    report.error(f"{event_location}.place_ref", "兼容字段需标记 selected=true")
             elif kind == "onsite":
                 report.error(f"{event_location}.place_ref", "原地具体活动必须回指地点库")
 
@@ -1747,9 +2150,11 @@ def _validate_days(
             ref = lodging.get("place_ref")
             if ref not in places or places.get(ref, {}).get("category") != "住宿":
                 report.error(f"{location}.sidebar.lodging.place_ref", "必须引用分类为住宿的地点")
-            elif places[ref].get("selected") is not True:
+            elif _planning_role(packet, str(ref), places[ref]) != "scheduled":
+                report.error(f"{location}.sidebar.lodging.place_ref", "入住地点必须标记 planning_role=scheduled")
+            elif "selected" in places[ref] and places[ref].get("selected") is not True:
                 report.error(f"{location}.sidebar.lodging.place_ref", "入住地点必须标记 selected=true")
-        _validate_alternative(lodging.get("alternative"), f"{location}.sidebar.lodging.alternative", places, "住宿", report)
+        _validate_alternative(packet, lodging.get("alternative"), f"{location}.sidebar.lodging.alternative", places, "住宿", report)
 
         meals = _require_list(sidebar.get("meals"), f"{location}.sidebar.meals", report)
         seen_meals: set[str] = set()
@@ -1768,11 +2173,13 @@ def _validate_days(
             ref = meal.get("place_ref")
             if ref not in places or places.get(ref, {}).get("category") != "美食":
                 report.error(f"{location}.sidebar.meals[{position}].place_ref", "必须引用分类为美食的具体店名")
-            elif places[ref].get("selected") is not True:
+            elif _planning_role(packet, str(ref), places[ref]) != "scheduled":
+                report.error(f"{location}.sidebar.meals[{position}].place_ref", "就餐地点必须标记 planning_role=scheduled")
+            elif "selected" in places[ref] and places[ref].get("selected") is not True:
                 report.error(f"{location}.sidebar.meals[{position}].place_ref", "就餐地点必须标记 selected=true")
             elif ref not in timeline_by_place:
                 report.error(f"{location}.sidebar.meals[{position}].place_ref", "就餐店应同时出现在当日时间线")
-            _validate_alternative(meal.get("alternative"), f"{location}.sidebar.meals[{position}].alternative", places, "美食", report)
+            _validate_alternative(packet, meal.get("alternative"), f"{location}.sidebar.meals[{position}].alternative", places, "美食", report)
             if start_at and day.get("date") == start_at.date().isoformat() and ref in timeline_by_place:
                 for event in timeline_by_place[ref]:
                     event_minutes = _parse_time(event.get("start_time"), f"{location}.timeline[{event.get('id')}].start_time", Report())
@@ -1806,9 +2213,6 @@ def _validate_decisions(
             report.error(f"{location}.experience_based", "必须用布尔值标记是否为体验型决策")
         place_ids = _require_list(item.get("place_ids"), f"{location}.place_ids", report)
         _refs(place_ids, places, f"{location}.place_ids", report)
-        for position, place_id in enumerate(place_ids):
-            if place_id in places and places[place_id].get("selected") is not True:
-                report.error(f"{location}.place_ids[{position}]", "决策关联地点必须标记 selected=true")
         if item.get("experience_based") is True and not place_ids:
             report.error(f"{location}.place_ids", "体验型决策必须记录关联地点")
         constraints = _require_list(item.get("constraints"), f"{location}.constraints", report)
@@ -1817,6 +2221,30 @@ def _validate_decisions(
         alternatives = _require_list(item.get("alternatives"), f"{location}.alternatives", report)
         if item.get("user_fixed") is not True and len(alternatives) < 2 and not _nonempty(item.get("single_option_reason")):
             report.error(f"{location}.alternatives", "非用户固定决策通常至少比较两个候选，否则记录 single_option_reason")
+        place_names = {
+            str(place.get("name") or "").strip(): place_id
+            for place_id, place in places.items()
+            if _nonempty(place.get("name"))
+        }
+        for position, raw_alternative in enumerate(alternatives):
+            alt_location = f"{location}.alternatives[{position}]"
+            alternative = _require_object(raw_alternative, alt_location, report)
+            kind = alternative.get("kind")
+            if packet.get("schema_version") == "6.2" and kind not in {"place", "strategy"}:
+                report.error(f"{alt_location}.kind", "必须是 place 或 strategy")
+            ref = alternative.get("place_ref")
+            option = str(alternative.get("option") or "").strip()
+            if ref is not None:
+                if ref not in places:
+                    report.error(f"{alt_location}.place_ref", "具体备选地点必须引用地点收集中的真实 POI")
+                else:
+                    role = _planning_role(packet, str(ref), places[ref])
+                    if role not in {"scheduled", "fallback"}:
+                        report.error(f"{alt_location}.place_ref", "未排入正文的具体备选必须标记 planning_role=fallback")
+                    if ref not in place_ids:
+                        report.error(f"{alt_location}.place_ref", "具体备选地点同时列入 decision.place_ids")
+            elif kind == "place" or option in place_names:
+                report.error(f"{alt_location}.place_ref", "具体 POI 候选必须使用 place_ref 回指地点收集")
         _refs(item.get("evidence_ids"), evidence, f"{location}.evidence_ids", report)
         if item.get("day_id") is not None and item.get("day_id") not in days:
             report.error(f"{location}.day_id", "日期引用不存在")
@@ -1981,16 +2409,21 @@ def _validate_discovery_assistant(
         scope_city_ids[scope_id] = set(city_ids)
         place_ids = _require_list(scope.get("place_ids"), f"{scope_location}.place_ids", report)
         if not place_ids:
-            report.error(f"{scope_location}.place_ids", "每个调研范围必须关联至少一个已选择 POI")
+            report.error(f"{scope_location}.place_ids", "每个调研范围必须关联至少一个已保留 POI")
         if len(place_ids) != len(set(place_ids)):
             report.error(f"{scope_location}.place_ids", "地点引用应去重")
         _refs(place_ids, places, f"{scope_location}.place_ids", report)
         for position, place_id in enumerate(place_ids):
             place = places.get(place_id, {})
-            if place.get("selected") is not True or place.get("research_tier") == "transport_only":
+            retained = (
+                _planning_role(packet, str(place_id), place) in PLANNING_ROLES
+                if packet.get("schema_version") == "6.2"
+                else place.get("selected") is True
+            )
+            if not retained or place.get("research_tier") == "transport_only":
                 report.error(
                     f"{scope_location}.place_ids[{position}]",
-                    "调研范围只关联已选择的 core / standard POI",
+                    "调研范围只关联地点收集中的 core / standard POI",
                 )
             else:
                 scoped_place_ids.add(place_id)
@@ -2022,13 +2455,18 @@ def _validate_discovery_assistant(
     eligible_place_ids = {
         place_id
         for place_id, place in places.items()
-        if place.get("selected") is True and place.get("research_tier") != "transport_only"
+        if (
+            _planning_role(packet, place_id, place) in PLANNING_ROLES
+            if packet.get("schema_version") == "6.2"
+            else place.get("selected") is True
+        )
+        and place.get("research_tier") != "transport_only"
     }
     unscoped_place_ids = eligible_place_ids - scoped_place_ids
     if status == "complete" and unscoped_place_ids:
         report.error(
             f"{location}.scopes",
-            "已选择 POI 必须归入目的地或独立游览范围: "
+            "所有已保留 POI 必须归入目的地或独立游览范围: "
             + ", ".join(sorted(unscoped_place_ids)),
         )
 
@@ -2752,6 +3190,104 @@ def _validate_original_note_access(
     }
 
 
+def _validate_candidate_evaluations(
+    packet: dict[str, Any],
+    research: dict[str, Any],
+    evidence: dict[str, dict[str, Any]],
+    places: dict[str, dict[str, Any]],
+    cities: dict[str, dict[str, Any]],
+    report: Report,
+) -> None:
+    """Keep the broad discovery pool internal while publishing every retained POI."""
+    if packet.get("schema_version") != "6.2":
+        return
+    rows = _require_list(
+        research.get("candidate_evaluations"),
+        "research.candidate_evaluations",
+        report,
+    )
+    evaluations = _index_unique(rows, "research.candidate_evaluations", report)
+    retained_refs: list[str] = []
+    for evaluation_id, evaluation in evaluations.items():
+        location = f"research.candidate_evaluations[{evaluation_id}]"
+        if not _nonempty(evaluation.get("candidate_name")):
+            report.error(f"{location}.candidate_name", "必填")
+        city_id = evaluation.get("city_id")
+        if city_id not in cities:
+            report.error(f"{location}.city_id", "必须引用 cities 中的城市")
+        status = evaluation.get("status")
+        if status not in {"retained", "excluded"}:
+            report.error(f"{location}.status", "必须是 retained 或 excluded")
+        if not _nonempty(evaluation.get("reason")):
+            report.error(f"{location}.reason", "必须记录保留价值或排除依据")
+        _refs(
+            evaluation.get("evidence_ids", []),
+            evidence,
+            f"{location}.evidence_ids",
+            report,
+        )
+        place_ref = evaluation.get("place_ref")
+        if status == "retained":
+            if place_ref not in places:
+                report.error(f"{location}.place_ref", "retained 候选必须进入地点收集")
+            else:
+                retained_refs.append(str(place_ref))
+        elif place_ref is not None:
+            report.error(f"{location}.place_ref", "excluded 候选不进入公开地点收集")
+    if len(retained_refs) != len(set(retained_refs)):
+        report.error("research.candidate_evaluations", "每个已保留地点只对应一条 retained 评估")
+    missing = sorted(set(places) - set(retained_refs))
+    if missing:
+        report.error(
+            "research.candidate_evaluations",
+            "缺少 retained 评估: " + ", ".join(missing),
+        )
+
+
+def _validate_image_batch(
+    packet: dict[str, Any],
+    research: dict[str, Any],
+    places: dict[str, dict[str, Any]],
+    authentic_image_place_ids: set[str],
+    report: Report,
+) -> None:
+    if packet.get("schema_version") != "6.2":
+        return
+    batch = _require_object(research.get("image_batch"), "research.image_batch", report)
+    status = batch.get("status")
+    if status not in IMAGE_BATCH_STATUSES:
+        report.error("research.image_batch.status", "必须是 complete / partial / not_run")
+    if research.get("status") == "complete" and status != "complete":
+        report.error("research.image_batch.status", "正式发布前图片批处理必须完成；无合适图片可记录为 failed 空结果")
+    if batch.get("checked_at") is not None:
+        _parse_datetime(batch.get("checked_at"), "research.image_batch.checked_at", report)
+    processed = set(
+        str(value)
+        for value in _require_list(batch.get("processed_place_ids"), "research.image_batch.processed_place_ids", report)
+    )
+    verified = set(
+        str(value)
+        for value in _require_list(batch.get("verified_place_ids"), "research.image_batch.verified_place_ids", report)
+    )
+    failed = set(
+        str(value)
+        for value in _require_list(batch.get("failed_place_ids"), "research.image_batch.failed_place_ids", report)
+    )
+    unknown = sorted((processed | verified | failed) - set(places))
+    if unknown:
+        report.error("research.image_batch", "包含不存在的地点: " + ", ".join(unknown))
+    if verified & failed:
+        report.error("research.image_batch", "verified_place_ids 与 failed_place_ids 不得重叠")
+    if (verified | failed) != processed:
+        report.error("research.image_batch", "已处理地点必须归入 verified 或 failed")
+    if verified != (authentic_image_place_ids & set(places)):
+        report.error("research.image_batch.verified_place_ids", "必须与逐图核验通过的真实图片一致")
+    if status == "complete" and processed != set(places):
+        report.error("research.image_batch.processed_place_ids", "complete 状态需要遍历所有已保留地点")
+    if status == "not_run" and processed:
+        report.error("research.image_batch", "not_run 状态使用空的处理结果")
+
+
 def _validate_research(
     packet: dict[str, Any],
     evidence: dict[str, dict[str, Any]],
@@ -2778,6 +3314,9 @@ def _validate_research(
         report.error("research.status", "需要用户协助完成小红书访问后才能正式排线或发布")
     elif blocked_action is not None:
         report.error("research.blocked_user_action", "调研完成时该字段使用 null")
+
+    _validate_candidate_evaluations(packet, research, evidence, places, cities, report)
+    _validate_image_batch(packet, research, places, authentic_image_place_ids, report)
 
     discovery_audit = _validate_discovery_assistant(
         packet,
@@ -2916,7 +3455,7 @@ def _validate_research(
         if (
             resolved_research_topic in DISCOVERY_SEARCH_TOPICS
             and place_id in places
-            and places[place_id].get("selected") is True
+            and _planning_role(packet, str(place_id), places[place_id]) in STRICT_RESEARCH_ROLES
             and places[place_id].get("research_tier") != "transport_only"
             and evidence_id in evidence
             and _qualifying_xhs_note(evidence[evidence_id])
@@ -2962,7 +3501,7 @@ def _validate_research(
                     )
                 elif (
                     place_id in places
-                    and places[place_id].get("selected") is True
+                    and _planning_role(packet, str(place_id), places[place_id]) in STRICT_RESEARCH_ROLES
                     and places[place_id].get("research_tier") != "transport_only"
                     and _qualifying_xhs_note(evidence[evidence_id])
                 ):
@@ -2982,7 +3521,7 @@ def _validate_research(
                     if not applicable_scope_ids:
                         report.error(
                             f"{location}.discovery_claim_ids",
-                            "claim 的调研范围必须包含研究应用所落的已选择 POI",
+                            "claim 的调研范围必须包含研究应用所落的严格调研 POI",
                         )
                     for claim_id in discovery_claim_ids:
                         for scope_id in claim_scope_ids.get(claim_id, set()) & applicable_scope_ids:
@@ -3049,14 +3588,22 @@ def _validate_research(
         if item.get("content_nature") == "promotional" or item.get("ugc_status") == "promotional"
     ]
 
-    eligible_places = {
+    strict_places = {
         identifier: item
         for identifier, item in places.items()
-        if item.get("selected") is True and item.get("research_tier") != "transport_only"
+        if _planning_role(packet, identifier, item) in STRICT_RESEARCH_ROLES
+        and item.get("research_tier") != "transport_only"
+    }
+    recommended_places = {
+        identifier: item
+        for identifier, item in places.items()
+        if packet.get("schema_version") == "6.2"
+        and _planning_role(packet, identifier, item) == "recommended"
+        and item.get("research_tier") != "transport_only"
     }
     covered_places = 0
     imaged_places = 0
-    for place_id, place in eligible_places.items():
+    for place_id, place in strict_places.items():
         location = f"places_database.records[{place_id}]"
         qualifying_ids = {
             application.get("evidence_id")
@@ -3064,11 +3611,18 @@ def _validate_research(
             if application.get("evidence_id") in evidence
             and _qualifying_xhs_note(evidence[application["evidence_id"]])
         }
-        independent_publishers = {
-            str(evidence[evidence_id].get("publisher") or "").strip().casefold()
-            for evidence_id in qualifying_ids
-            if _nonempty(evidence[evidence_id].get("publisher"))
-        }
+        if packet.get("schema_version") == "6.2":
+            independent_groups = {
+                str(evidence[evidence_id].get("independence_group") or "").strip()
+                for evidence_id in qualifying_ids
+                if _nonempty(evidence[evidence_id].get("independence_group"))
+            }
+        else:
+            independent_groups = {
+                str(evidence[evidence_id].get("publisher") or "").strip().casefold()
+                for evidence_id in qualifying_ids
+                if _nonempty(evidence[evidence_id].get("publisher"))
+            }
         independent_note_urls = {
             _canonical_url(evidence[evidence_id].get("url"))
             for evidence_id in qualifying_ids
@@ -3080,15 +3634,15 @@ def _validate_research(
                 f"{location}.research_tier",
                 f"{place.get('research_tier')} 地点至少需要 {required_notes} 篇合格的小红书单篇笔记",
             )
-        if status == "complete" and len(independent_publishers) < required_notes:
+        if status == "complete" and len(independent_groups) < required_notes:
             report.error(
                 f"{location}.evidence_ids",
-                f"{place.get('research_tier')} 地点至少需要 {required_notes} 位独立作者",
+                f"{place.get('research_tier')} 地点至少需要 {required_notes} 个独立亲历组",
             )
         if (
             qualifying_ids
             and len(independent_note_urls) >= required_notes
-            and len(independent_publishers) >= required_notes
+            and len(independent_groups) >= required_notes
         ):
             covered_places += 1
         has_authentic_image = place_id in authentic_image_place_ids
@@ -3102,17 +3656,43 @@ def _validate_research(
             if status == "complete" and place.get("research_tier") == "core":
                 report.error(f"{location}.images", "core 地点必须配置至少一张已验证真实关联的可发布图片")
 
-    for place_id in exception_by_place:
-        if status == "complete" and place_id not in eligible_places:
-            report.error(f"research.image_exceptions[{place_id}].place_id", "图片例外只记录已选择的 core / standard 地点")
+    for place_id, place in recommended_places.items():
+        location = f"places_database.records[{place_id}]"
+        credible_ids = {
+            evidence_id
+            for evidence_id in place.get("evidence_ids", [])
+            if evidence_id in evidence
+            and evidence[evidence_id].get("source_type")
+            in {"official", "ugc", "commercial_inventory", "ranking"}
+        }
+        if status == "complete" and not credible_ids:
+            report.error(
+                f"{location}.evidence_ids",
+                "recommended 地点至少保留一条可追溯的官方、UGC 或库存证据",
+            )
+        qualifying_ids = {
+            application.get("evidence_id")
+            for application in applications_by_place.get(place_id, [])
+            if application.get("evidence_id") in evidence
+            and _qualifying_xhs_note(evidence[application["evidence_id"]])
+        }
+        if status == "complete" and place.get("subjective_claims") is True and not qualifying_ids:
+            report.error(
+                f"{location}.subjective_claims",
+                "带主观体验结论的 recommended 地点至少需一篇合格 UGC",
+            )
 
-    selected_count = len(eligible_places)
-    place_coverage = round(covered_places * 100 / selected_count, 1) if selected_count else 100.0
-    image_coverage = round(imaged_places * 100 / selected_count, 1) if selected_count else 100.0
-    if status == "complete" and selected_count and covered_places != selected_count:
-        report.error("research.applications", "所有已选择的非纯交通 POI 都必须通过 UGC 调研门禁")
-    if status == "complete" and selected_count and image_coverage < 80:
-        report.error("places_database.records.images", "已选择地点的图片覆盖率必须达到 80%")
+    for place_id in exception_by_place:
+        if status == "complete" and place_id not in strict_places:
+            report.error(f"research.image_exceptions[{place_id}].place_id", "图片例外只记录 scheduled / fallback 的 core / standard 地点")
+
+    strict_count = len(strict_places)
+    place_coverage = round(covered_places * 100 / strict_count, 1) if strict_count else 100.0
+    image_coverage = round(imaged_places * 100 / strict_count, 1) if strict_count else 100.0
+    if status == "complete" and strict_count and covered_places != strict_count:
+        report.error("research.applications", "所有 scheduled / fallback 的非纯交通 POI 都必须通过 UGC 调研门禁")
+    if status == "complete" and strict_count and image_coverage < 80:
+        report.error("places_database.records.images", "scheduled / fallback 地点的真实图片覆盖率必须达到 80%")
     if status == "complete" and assistant_status == "complete":
         for scope_id, scope in discovery_audit["scopes"].items():
             applied_claim_ids = applied_complete_claim_ids_by_scope.get(scope_id, set())
@@ -3264,11 +3844,14 @@ def _validate_research(
         "read_single_note_count": len(read_note_urls),
         "qualified_note_count": len(qualifying_note_urls),
         "promotional_excluded_count": len(promotional_urls) if promotional_urls else len(promotional),
-        "selected_poi_count": selected_count,
+        "selected_poi_count": strict_count,
         "selected_poi_covered_count": covered_places,
         "selected_poi_coverage_pct": place_coverage,
         "selected_poi_image_count": imaged_places,
         "selected_poi_image_coverage_pct": image_coverage,
+        "retained_poi_count": len(places),
+        "scheduled_or_fallback_poi_count": strict_count,
+        "recommended_poi_count": len(recommended_places),
     }
 
 
@@ -3301,6 +3884,24 @@ def _validate_preference_exceptions(
                 report.error(f"places_database.records[{ref}].brand_group", "选择非优先集团酒店时必须记录可审计例外与理由")
         elif not brand_group:
             report.warn(f"places_database.records[{ref}].brand_group", "已配置优先酒店集团，建议记录品牌集团以验证偏好例外")
+
+
+def _validate_planning_role_relationships(
+    packet: dict[str, Any], places: dict[str, dict[str, Any]], report: Report
+) -> None:
+    if packet.get("schema_version") != "6.2":
+        return
+    scheduled_refs, fallback_refs = _place_refs_by_role(packet)
+    fallback_only_refs = fallback_refs - scheduled_refs
+    for place_id, place in places.items():
+        location = f"places_database.records[{place_id}].planning_role"
+        role = _planning_role(packet, place_id, place)
+        if role == "scheduled" and place_id not in scheduled_refs:
+            report.error(location, "scheduled 地点必须出现在时间线或右栏主方案")
+        elif role == "fallback" and place_id not in fallback_only_refs:
+            report.error(location, "fallback 地点必须由右栏或决策的结构化 place_ref 引用")
+        elif role == "recommended" and place_id in scheduled_refs | fallback_refs:
+            report.error(location, "被排程或用作备选的地点应分别标记 scheduled 或 fallback")
 
 
 def _validate_expenses(
@@ -3390,7 +3991,7 @@ def validate_packet(
         if field_name not in packet:
             report.error(field_name, "缺少顶层字段")
     if packet.get("schema_version") not in SUPPORTED_PACKET_VERSIONS:
-        report.error("schema_version", "必须是 6.0 或 6.1")
+        report.error("schema_version", "必须是 6.0、6.1 或 6.2")
     if not _nonempty(packet.get("title")):
         report.error("title", "必须在规划完成后生成诗意标题")
     else:
@@ -3408,7 +4009,9 @@ def validate_packet(
     _parse_date(packet.get("sources_checked_at"), "sources_checked_at", report)
     _validate_profile(packet, report)
     _validate_workflow(packet, report)
+    _validate_update_control(packet, report)
     cities = _validate_cities(packet, report)
+    _validate_trip_structure(packet, cities, report)
     inventory_audit = _validate_travel_inventory(packet, report)
     evidence = _validate_evidence(packet, context, report)
     places, authentic_image_place_ids = _validate_places(
@@ -3421,6 +4024,7 @@ def validate_packet(
     )
     days, events = _validate_days(packet, places, cities, evidence, report)
     decisions = _validate_decisions(packet, days, events, evidence, places, cities, report)
+    _validate_planning_role_relationships(packet, places, report)
     _validate_research(
         packet,
         evidence,

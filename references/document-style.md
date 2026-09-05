@@ -108,7 +108,7 @@ Tips 使用整体浅黄色背景，背景范围包含 `Tips` 标题与全部内�
 
 ## 5. 地点收集
 
-优先使用平台原生数据库：Notion 画廊视图或飞书多维表画廊视图。本地 Markdown 使用表格与图片降级。字段见 [database-schemas.md](database-schemas.md)。
+优先使用平台原生数据库：Notion 画廊视图或飞书多维表画廊视图。本地 Markdown 使用表格与图片降级。三端均展示调研后保留的全部 `scheduled|fallback|recommended` 地点，用“安排情况”与“适用情境”帮助用户理解与改选。字段见 [database-schemas.md](database-schemas.md)。
 
 ## 6. check List
 

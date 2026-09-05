@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from materialize_image_assets import ImageAssetError, validate_asset_contract
-from render_trip_plan import ordered, semantic_hash
+from render_trip_plan import ordered, planning_role_label, semantic_hash
 from validate_trip_plan import validate_document
 
 
@@ -281,6 +281,8 @@ def build_place_database(packet: dict[str, Any], packet_root: Path) -> dict[str,
         schema.append(_schema_field("地区", "select", (str(row.get("region") or "") for row in rows)))
     schema.extend(
         [
+            _schema_field("安排情况", "select", (planning_role_label(packet, row) for row in rows)),
+            _schema_field("适用情境", "rich_text"),
             _schema_field("分类", "select", (str(row.get("category") or "") for row in rows)),
             _schema_field("标签", "multi_select", (str(tag) for row in rows for tag in row.get("tags", []))),
             _schema_field("备注/攻略", "rich_text"),
@@ -297,6 +299,8 @@ def build_place_database(packet: dict[str, Any], packet_root: Path) -> dict[str,
             properties["地区"] = str(row.get("region") or "")
         properties.update(
             {
+                "安排情况": planning_role_label(packet, row),
+                "适用情境": str(row.get("suitability_note") or ""),
                 "分类": str(row.get("category") or ""),
                 "标签": unique(str(tag) for tag in row.get("tags", [])),
                 "备注/攻略": str(row.get("guide_notes") or ""),

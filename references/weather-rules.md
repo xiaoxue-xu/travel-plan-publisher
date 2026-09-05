@@ -16,7 +16,7 @@ https://www.weather.com.cn/weather40d/{city_code}.shtml
 
 查询粒度为城市：例如“杭州淳安县”使用杭州城市代码。展示名称可保留实际行程标签，例如输出“杭州淳安县”。渲染器优先读取按日、按城市引用的可选展示标签 `day.city_display_names[city_id]`，并兼容 observation 或 city 上的展示标签；缺省时使用 `city.name`。展示标签只影响文案，天气请求始终使用 `weather_city_name` 和 `weather_code`。
 
-城市代码资源位于 `assets/china-weather-city-codes.json`。同名城市结合省份消歧，直辖市各区统一归一到直辖市。
+城市代码资源位于 `assets/china-weather-city-codes.json`。每次查询先以 `province + weather_city_name` 解析唯一枚举记录，再交叉检查枚举中的省、城市、代码与中国天气网目标页的城市标题。同名城市结合省份消歧，直辖市各区统一归一到直辖市。代码与页面城市不一致时，将该城市观测按“暂无可用数据”处理，并保留城市名降级展示。
 
 港澳及海外行程使用当地官方气象来源；可靠来源缺失时显示城市链。
 

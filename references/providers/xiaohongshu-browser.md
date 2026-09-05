@@ -15,7 +15,7 @@
 
 1. 请用户在准备使用的浏览器 profile 中打开小红书并完成登录；验证码与账号验证由用户在网页内完成。
 2. 点点发现从固定入口 `https://www.xiaohongshu.com/ai_chat` 进入，以页面标题中的“点点”和可见检索交互区确认页面。
-3. 原帖回读通过搜索结果页或稳定单篇链接进入，确认当前会话可查看单篇笔记正文。
+3. 原帖回读通过搜索结果页或当前可用的单篇链接进入，确认当前会话可查看单篇笔记正文。无参数 `canonical_url` 用于笔记身份，面向读者的链接使用发布前实测可打开的 `presentation_url`。
 4. 将 Provider 记录为 `xiaohongshu-browser / browser-session-v1`，并在 `capabilities` 中保留 `search`、`read` 与 `snapshot`。
 5. 当前浏览器控制能力无法加载或操作目标页时，探测另一个已授权、已登录且可控的浏览器通道，并重新打开相同页面路由。
 6. 登录、验证码或会话恢复需要用户操作时，保存研究队列，将对应研究状态记录为 `blocked_user_action`，并请用户在网页内完成；恢复后从已保存队列继续。
@@ -25,7 +25,7 @@
 对点点短关键词检索召回帖和直接搜索帖使用同一流程：
 
 1. 打开单篇笔记，确认 URL 可解析出稳定 `source_note_id`。
-2. 读取当前可见的标题、正文、作者、发布时间、图片和互动信息；只记录页面实际显示或可稳定解析的字段。
+2. 读取当前可见的标题、正文、作者、发布时间、图片和互动信息；只记录页面实际显示或可稳定解析的字段。对正文判断 `experience_basis`，并为转载、同素材或近重复内容设置共享 `independence_group`。
 3. 将可回读页面保存为私有 `html / md / png`快照，位置形如 `research/xhs/<job>/results/<evidence-id>.<ext>`。
 4. 在 evidence 中设置 `origin_kind=original_note`、`body_read=true`，并填写统一 `read_audit`：
 
@@ -44,6 +44,9 @@
   }
 }
 ```
+
+5. 将当前可用的访问链接记为 `presentation_url`。发布前在目标会话中实际打开，成功后写入 `access_verified_at + access_scope`；过期时回到搜索页取得新链接。
+6. 评论区使用 `comment_status=available_empty|available_nonempty|unavailable`。只有页面确认可读且为 0 条时记录 `available_empty + comment_count=0`；读取不可用时使用 `unavailable + comment_count=null`。
 
 `field_paths` 写实际的可见内容区域或结构路径。页面字段暂时不可确认时，保留快照并使用其他单篇原帖补足证据。
 

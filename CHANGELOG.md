@@ -4,6 +4,22 @@
 
 版本号遵循 [Semantic Versioning](https://semver.org/)。已发布版本通过独立 Git 标签与 GitHub Release 保留，不覆盖或复写历史发布。
 
+## [3.2.0] - 2026-09-05
+
+### Added
+
+- 新增“发现池 → 地点收集 → 最终行程”漏斗，以 `scheduled|fallback|recommended` 角色保留所有值得的地点并展示适用情境。
+- 新增候选评估审计、全地点图片处理批次、标签词表治理和决策地点引用闭环。
+- 新增多旅行者与已规划/已订交通台账，支持按旅行者分区检查时间和路线。
+- 新增整体/局部更新控制，以规范化 SHA-256 保护冻结章节。
+
+### Changed
+
+- 工作包升至 `v6.2`，兼容读取 `v6.0/v6.1`并将旧地点选中状态规范化为规划角色。
+- 小红书体验证据增加亲历性、独立组、评论三态和发布链接真实访问验收；授权榜单只用于发现候选。
+- 地点库在 Notion 与飞书中新增“安排情况 / 适用情境”，三端发布所有保留地点，排除项仅留在内部审计。
+- 天气城市代码、图片覆盖、决策理由、偏好分层和发布后结构验收门禁进一步收紧。
+
 ## [3.1.1] - 2026-08-30
 
 ### Added
@@ -30,5 +46,6 @@
 - 城市级天气快照、天气状态与 emoji 的同证据映射。
 - 晚餐后的夜景、演出、散步、夜宵、继续赶路或返回休息等可选日程建模。
 
+[3.2.0]: https://github.com/xiaoxue-xu/travel-plan-publisher/releases/tag/v3.2.0
 [3.1.1]: https://github.com/xiaoxue-xu/travel-plan-publisher/releases/tag/v3.1.1
 [3.0.2]: https://github.com/xiaoxue-xu/travel-plan-publisher/releases/tag/v3.0.2

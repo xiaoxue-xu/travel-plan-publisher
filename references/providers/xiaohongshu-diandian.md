@@ -11,7 +11,7 @@
 
 点点页面可能提供稳定单篇召回链接，也可能只提供聚合回答与综合数量。适配器可使用已授权浏览器或等价工具，核心契约与页面 selector 解耦。
 
-## 0. Chrome 运行时预检与页面恢复
+## 0. Chrome 运行时预检与目标页验收
 
 使用 Chrome 打开点点前，先运行只读预检：
 
@@ -19,14 +19,14 @@
 python3 scripts/check_chrome_runtime_health.py
 ```
 
-该脚本只比较正在运行与已经安装的 Chrome、浏览器桥接版本、进程是否晚于本次插件安装启动，以及桥接进程实际加载的文件实例；不读取页面、Cookie、历史或浏览器资料。按结果处理：
+该脚本只比较正在运行与已经安装的 Chrome、浏览器桥接版本、进程是否晚于本次插件安装启动，以及桥接进程实际加载的文件实例；不读取页面、Cookie、历史或浏览器资料。预检只证明运行时连接，点点能力必须在真实目标页验收。按结果处理：
 
-- `healthy`：代表版本与桥接进程一致。连接 Chrome 后，在 agent 新建的临时标签打开 `https://example.com/`，完成一次 DOM snapshot 或等价的只读正文读取；烟雾测试成功后关闭该标签并进入点点。
+- `healthy`：代表版本与桥接进程一致。连接 Chrome 后，在 agent 新建的临时标签直接打开 `https://www.xiaohongshu.com/ai_chat`，确认页面标识、可编辑输入区，并用检索矩阵中的第一个真实短关键词完成提交、回答稳定与快照保存，将这一次作为功能验收和首个调研会话。
 - `not_running`：按 Chrome 浏览器控制能力的受支持启动流程打开浏览器，然后复检。
 - `restart_required`：暂停创建标签页、claim 会话和点点检索。检测到运行版本、安装代际或加载文件实例漂移时，在已有权限覆盖且浏览器内容已安全保存的前提下由代理完整退出并重开 Chrome；需要保护未提交内容时，请用户先确认可以重启。复检通过后继续。
-- `unsupported`：使用所选浏览器控制能力的平台诊断，并在诊断通过后执行相同的页面级烟雾测试。
+- `unsupported`：使用所选浏览器控制能力的平台诊断，诊断通过后在点点目标页执行相同的功能验收。
 
-当标签页、标题或 URL 等元数据可以读取，而烟雾测试或任一页级读取/交互首次超时时，保存当前检索队列并进入一次受支持的浏览器恢复。恢复后烟雾测试仍失败时，在获得用户对插件重装这一系统变更的授权后，通过 ChatGPT/Codex 插件界面重装 Browser/Chrome 插件。重装完成后再次运行预检，确认 `live_inode` 与 `disk_inode` 相同，再执行新的页面级烟雾测试。技术恢复过程由代理完成，用户无需代输检索词或复制点点回答。
+当标签页、标题或 URL 等元数据可以读取，而点点页读取/交互首次超时时，保存当前检索队列并进入一次受支持的浏览器恢复。需要判断是通用页面桥接故障还是点点页特定故障时，再打开一个已知可读的普通 HTTPS 页作对照诊断；对照页成功不代表点点可用。恢复后点点目标页仍失败时，在获得用户对插件重装这一系统变更的授权后，通过 ChatGPT/Codex 插件界面重装 Browser/Chrome 插件。重装完成后再次运行预检，确认 `live_inode` 与 `disk_inode` 相同，再在点点目标页执行新的功能验收。技术恢复过程由代理完成，用户无需代输检索词或复制点点回答。
 
 如果预检与普通 HTTPS 页烟雾测试均通过，但点点 URL 的页面导航命令在提交 URL 前超时并留下 `about:blank`，将其识别为页面导航接口兼容故障，并自动切换到同一 Chrome 的可见地址栏：
 
@@ -110,7 +110,7 @@ short-keyword query
 
 - 点点结果用于建立候选、组织查证方向、串联跨帖主题与发现冲突。
 - `evidence[]` 收录逐篇读取后的原帖记录；UGC 2/1 配额与独立作者统计只使用其中已读正文、自然体验、`usage=support` 的单篇笔记。
-- `research.applications[].discovery_claim_ids` 连接点点 claim 和原帖证据。关联的 `evidence_id` 与 claim 的直接召回或后续佐证原帖身份保持一致，并落到该 claim scope 内的已选择 POI。
+- `research.applications[].discovery_claim_ids` 连接点点 claim 和原帖证据。关联的 `evidence_id` 与 claim 的直接召回或后续佐证原帖身份保持一致，并落到该 claim scope 内的保留 POI。
 - 每个目的地 scope 至少有一条 `destination_landscape` claim 通过直接召回或后续 Redbook 佐证形成研究应用，行程的关键 `route_timing` claim 也完成该链。餐饮、住宿、停车等 topic 可由直接搜索原帖发现和补充，以同 scope/topic 的 evidence/application 完成研究层门禁。
 - 决策实际使用点点归纳 claim 时，以 `decisions[].discovery_claim_ids` 连接 claim、同一原帖 evidence、关联地点和研究应用。
 

@@ -6,14 +6,16 @@
 
 一个面向 Codex 的通用旅行规划 Skill：先用官方信息和优质 UGC 建立可追溯地点库，再据此规划可执行行程，并从同一份工作包生成飞书、Notion 与本地 Markdown 文档。
 
-当前公开版本：`v3.1.1`。公开版本历史从 `v3.0.2` 开始；此前的本地开发版本不在本仓库发布。
+当前公开版本：`v3.2.0`。公开版本历史从 `v3.0.2` 开始；此前的本地开发版本不在本仓库发布。
 
 ## 主要能力
 
-- 先调研、后排线：整理景点、住宿、餐饮、购物及其他 POI，再基于地点库规划路线。
-- 证据可追溯：区分官方事实、动态商品信息与 UGC 体验，记录来源和核验时间。
+- 地点漏斗：从调研发现池到地点收集，再到最终行程；地点库保留所有值得的“已安排 / 备选 / 推荐”地点，并说明适用情境。
+- 证据可追溯：区分官方事实、授权榜单、动态商品信息与 UGC 体验；小红书证据核验原帖、亲历性、独立性、评论可用性和真实可访问链接。
 - 可执行日程：综合交通、营业与预约窗口、天气、体力、住宿和一日三餐；晚餐不是默认终点，可按实际条件继续安排夜景、演出、夜宵或赶路。
-- 单一事实源：使用 `work-packet v6.1`（兼容读取 `v6.0`）驱动本地 Markdown、Notion 和飞书三端渲染。
+- 单一事实源：使用 `work-packet v6.2`（兼容读取 `v6.0/v6.1`）驱动本地 Markdown、Notion 和飞书三端渲染。
+- 多人与已订交通：分别管理旅行者、出发/返程城市和已规划或已订交通，避免把不同人的行程误判为冲突。
+- 可控更新：支持整体重生或指定章节的局部更新，以语义哈希保护未授权变更的内容。
 - 可选长期偏好：在用户看过草案后或首次发布前，最多一次询问是否将已识别的稳定偏好逐项加入独立私有档案；一次性条件、沉默和接受草案不会被当作长期偏好。
 - 发布前后验证：包含工作包、文档结构、图片资产和 Notion 线上产物的验证工具。
 - 可选数据源：支持 Redbook CLI、小红书已登录浏览器和 FlyAI 只读查询；没有这些 Provider 时可按 Skill 规则使用其他已授权来源。
@@ -91,9 +93,9 @@ MIT 许可证不自动覆盖第三方服务、UGC、商品数据、天气数据�
 
 ## English
 
-Travel Plan Publisher is a general-purpose Codex skill that researches an evidence-backed place database before building an executable itinerary. A single `work-packet v6.1` (with read compatibility for v6.0) can be rendered for local Markdown, Notion, and Feishu/Lark and checked with deterministic validators.
+Travel Plan Publisher is a general-purpose Codex skill that researches a broad candidate pool, retains every worthwhile place in an evidence-backed database, and then builds an executable itinerary from the scheduled subset. A single `work-packet v6.2` (with read compatibility for v6.0 and v6.1) can be rendered for local Markdown, Notion, and Feishu/Lark and checked with deterministic validators.
 
-Highlights include official and UGC source separation, traceable planning decisions, weather and logistics-aware scheduling, native place and expense database schemas, local image materialization, and post-publish validation. Dinner is treated as a normal itinerary event rather than an automatic end of the day. The general profile can optionally summarize reusable preferences and ask once at a natural checkpoint whether individually confirmed items should be stored in a private external preference document for later trips.
+Highlights include scheduled/fallback/recommended place roles, auditable candidate evaluation, stronger Xiaohongshu evidence checks, multi-traveler transport records, controlled partial updates, weather and logistics-aware scheduling, native place and expense database schemas, local image materialization, and post-publish validation. Dinner is treated as a normal itinerary event rather than an automatic end of the day. The general profile can optionally summarize reusable preferences and ask once at a natural checkpoint whether individually confirmed items should be stored in a private external preference document for later trips.
 
 Install the repository at `${CODEX_HOME:-$HOME/.codex}/skills/travel-plan-publisher`, restart Codex, and invoke `$travel-plan-publisher`. Python 3.9–3.12 is sufficient for the bundled renderers and validators. Redbook, FlyAI, authenticated browser access, Notion, and Feishu/Lark integrations are optional and require the user's own installation, account, authorization, and compliance with upstream terms.
 

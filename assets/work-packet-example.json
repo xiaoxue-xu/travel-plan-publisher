@@ -304,6 +304,7 @@
             "需要早起",
             "承担驾驶和停车压力"
           ],
+          "kind": "strategy",
           "option": "07:00自驾",
           "pros": [
             "门到门移动",
@@ -315,6 +316,7 @@
             "到站后仍需换乘",
             "压缩上午游览时间"
           ],
+          "kind": "strategy",
           "option": "09:00高铁",
           "pros": [
             "驾驶负担较低"
@@ -358,7 +360,9 @@
           "cons": [
             "核心区域价格可能较高"
           ],
+          "kind": "place",
           "option": "杭州示例酒店",
+          "place_ref": "P003",
           "pros": [
             "接近两天核心路线",
             "可减少往返"
@@ -368,7 +372,8 @@
           "cons": [
             "两天均需额外跨区通勤"
           ],
-          "option": "城东示例酒店",
+          "kind": "strategy",
+          "option": "选择城东住宿片区",
           "pros": [
             "房价可能较低"
           ]
@@ -410,6 +415,7 @@
           "cons": [
             "需要较早退房和寄存行李"
           ],
+          "kind": "strategy",
           "option": "上午户外、午后机动",
           "pros": [
             "先完成核心体验",
@@ -420,7 +426,9 @@
           "cons": [
             "午后天气和客流风险更高"
           ],
+          "kind": "strategy",
           "option": "上午室内、午后户外",
+          "place_ref": "P004",
           "pros": [
             "上午节奏较轻"
           ]
@@ -450,6 +458,7 @@
       "objective": "优先保住核心户外体验并控制午后体力",
       "place_ids": [
         "P001",
+        "P004",
         "P007"
       ],
       "reason": "先完成湖滨步行能保留核心体验；若天气恶化，已调研的室内博物馆可承担替代，而不会破坏返程边界。",
@@ -473,16 +482,23 @@
       "url": "https://example.com/official/west-lake"
     },
     {
+      "access_scope": "provider_session",
+      "access_verified_at": "2026-08-10T11:03:00+08:00",
       "body_read": true,
       "channel": "xiaohongshu",
       "checked_at": "2026-08-10",
       "claim": "近期体验显示湖滨上午相对舒适，午后客流增加",
       "claim_type": "experience",
+      "comment_count": 8,
+      "comment_status": "available_nonempty",
       "confidence": "medium",
       "content_nature": "natural_experience",
+      "experience_basis": "firsthand",
       "id": "E002",
+      "independence_group": "XHS-GROUP-002",
       "origin_kind": "original_note",
       "page_type": "note",
+      "presentation_url": "https://www.xiaohongshu.com/explore/66a000000000000000000002?xsec_token=fixture-E002",
       "published_at": "2026-07-20",
       "publisher": "示例作者甲",
       "read_audit": {
@@ -590,16 +606,23 @@
       "url": "https://www.weather.com.cn/weather40d/101210101.shtml"
     },
     {
+      "access_scope": "provider_session",
+      "access_verified_at": "2026-08-10T11:11:00+08:00",
       "body_read": true,
       "channel": "xiaohongshu",
       "checked_at": "2026-08-10",
       "claim": "短线环湖动线可减少午后长距离步行",
       "claim_type": "experience",
+      "comment_count": 0,
+      "comment_status": "available_empty",
       "confidence": "medium",
       "content_nature": "natural_experience",
+      "experience_basis": "firsthand",
       "id": "E010",
+      "independence_group": "XHS-GROUP-010",
       "origin_kind": "original_note",
       "page_type": "note",
+      "presentation_url": "https://www.xiaohongshu.com/explore/66a000000000000000000010?xsec_token=fixture-E010",
       "published_at": "2026-07-18",
       "publisher": "示例作者乙",
       "read_audit": {
@@ -623,16 +646,23 @@
       "usage": "support"
     },
     {
+      "access_scope": "provider_session",
+      "access_verified_at": "2026-08-10T11:12:00+08:00",
       "body_read": true,
       "channel": "xiaohongshu",
       "checked_at": "2026-08-10",
       "claim": "门店适合作为湖滨步行后的顺路午餐",
       "claim_type": "experience",
+      "comment_count": null,
+      "comment_status": "unavailable",
       "confidence": "medium",
       "content_nature": "natural_experience",
+      "experience_basis": "firsthand",
       "id": "E011",
+      "independence_group": "XHS-GROUP-011",
       "origin_kind": "original_note",
       "page_type": "note",
+      "presentation_url": "https://www.xiaohongshu.com/explore/66a000000000000000000011?xsec_token=fixture-E011",
       "published_at": "2026-07-16",
       "publisher": "示例作者丙",
       "read_audit": {
@@ -656,16 +686,23 @@
       "usage": "support"
     },
     {
+      "access_scope": "provider_session",
+      "access_verified_at": "2026-08-10T11:13:00+08:00",
       "body_read": true,
       "channel": "xiaohongshu",
       "checked_at": "2026-08-10",
       "claim": "酒店靠近湖滨，步行进入核心路线较省时",
       "claim_type": "experience",
+      "comment_count": 5,
+      "comment_status": "available_nonempty",
       "confidence": "medium",
       "content_nature": "natural_experience",
+      "experience_basis": "firsthand",
       "id": "E012",
+      "independence_group": "XHS-GROUP-012",
       "origin_kind": "original_note",
       "page_type": "note",
+      "presentation_url": "https://www.xiaohongshu.com/explore/66a000000000000000000012?xsec_token=fixture-E012",
       "published_at": "2026-06-28",
       "publisher": "示例作者丁",
       "read_audit": {
@@ -689,16 +726,23 @@
       "usage": "support"
     },
     {
+      "access_scope": "provider_session",
+      "access_verified_at": "2026-08-10T11:14:00+08:00",
       "body_read": true,
       "channel": "xiaohongshu",
       "checked_at": "2026-08-10",
       "claim": "退房后寄存行李可衔接次日上午游览",
       "claim_type": "experience",
+      "comment_count": 3,
+      "comment_status": "available_nonempty",
       "confidence": "medium",
       "content_nature": "natural_experience",
+      "experience_basis": "firsthand",
       "id": "E013",
+      "independence_group": "XHS-GROUP-013",
       "origin_kind": "original_note",
       "page_type": "note",
+      "presentation_url": "https://www.xiaohongshu.com/explore/66a000000000000000000013?xsec_token=fixture-E013",
       "published_at": "2026-07-02",
       "publisher": "示例作者戊",
       "read_audit": {
@@ -722,16 +766,23 @@
       "usage": "support"
     },
     {
+      "access_scope": "provider_session",
+      "access_verified_at": "2026-08-10T11:15:00+08:00",
       "body_read": true,
       "channel": "xiaohongshu",
       "checked_at": "2026-08-10",
       "claim": "按预约时段提前到场可顺畅完成入馆",
       "claim_type": "experience",
+      "comment_count": 0,
+      "comment_status": "available_empty",
       "confidence": "medium",
       "content_nature": "natural_experience",
+      "experience_basis": "firsthand",
       "id": "E014",
+      "independence_group": "XHS-GROUP-014",
       "origin_kind": "original_note",
       "page_type": "note",
+      "presentation_url": "https://www.xiaohongshu.com/explore/66a000000000000000000014?xsec_token=fixture-E014",
       "published_at": "2026-07-08",
       "publisher": "示例作者己",
       "read_audit": {
@@ -755,16 +806,23 @@
       "usage": "support"
     },
     {
+      "access_scope": "provider_session",
+      "access_verified_at": "2026-08-10T11:16:00+08:00",
       "body_read": true,
       "channel": "xiaohongshu",
       "checked_at": "2026-08-10",
       "claim": "门店适合衔接河坊街傍晚与夜间动线",
       "claim_type": "experience",
+      "comment_count": null,
+      "comment_status": "unavailable",
       "confidence": "medium",
       "content_nature": "natural_experience",
+      "experience_basis": "firsthand",
       "id": "E015",
+      "independence_group": "XHS-GROUP-015",
       "origin_kind": "original_note",
       "page_type": "note",
+      "presentation_url": "https://www.xiaohongshu.com/explore/66a000000000000000000015?xsec_token=fixture-E015",
       "published_at": "2026-07-12",
       "publisher": "示例作者庚",
       "read_audit": {
@@ -788,16 +846,23 @@
       "usage": "support"
     },
     {
+      "access_scope": "provider_session",
+      "access_verified_at": "2026-08-10T11:17:00+08:00",
       "body_read": true,
       "channel": "xiaohongshu",
       "checked_at": "2026-08-10",
       "claim": "酒店内早餐可节省早间通勤时间",
       "claim_type": "experience",
+      "comment_count": 2,
+      "comment_status": "available_nonempty",
       "confidence": "medium",
       "content_nature": "natural_experience",
+      "experience_basis": "firsthand",
       "id": "E016",
+      "independence_group": "XHS-GROUP-016",
       "origin_kind": "original_note",
       "page_type": "note",
+      "presentation_url": "https://www.xiaohongshu.com/explore/66a000000000000000000016?xsec_token=fixture-E016",
       "published_at": "2026-07-04",
       "publisher": "示例作者辛",
       "read_audit": {
@@ -821,16 +886,23 @@
       "usage": "support"
     },
     {
+      "access_scope": "provider_session",
+      "access_verified_at": "2026-08-10T11:18:00+08:00",
       "body_read": true,
       "channel": "xiaohongshu",
       "checked_at": "2026-08-10",
       "claim": "午餐店靠近孤山步行终点，适合控制绕行",
       "claim_type": "experience",
+      "comment_count": 0,
+      "comment_status": "available_empty",
       "confidence": "medium",
       "content_nature": "natural_experience",
+      "experience_basis": "firsthand",
       "id": "E017",
+      "independence_group": "XHS-GROUP-017",
       "origin_kind": "original_note",
       "page_type": "note",
+      "presentation_url": "https://www.xiaohongshu.com/explore/66a000000000000000000017?xsec_token=fixture-E017",
       "published_at": "2026-07-06",
       "publisher": "示例作者壬",
       "read_audit": {
@@ -912,6 +984,30 @@
       "publisher": "示例酒店",
       "source_type": "official",
       "url": "https://example.com/official/hotel-breakfast/photo"
+    },
+    {
+      "channel": "website",
+      "checked_at": "2026-08-10",
+      "claim": "城东示例酒店可提供住宿，房态、价格和停车政策需在预订前复核",
+      "claim_type": "fact",
+      "confidence": "medium",
+      "id": "E023",
+      "published_at": null,
+      "publisher": "城东示例酒店",
+      "source_type": "official",
+      "url": "https://example.com/official/hotel-east"
+    },
+    {
+      "channel": "website",
+      "checked_at": "2026-08-10",
+      "claim": "湖滨茶点示例店提供外带茶点，营业时间与当日产品以门店公告为准",
+      "claim_type": "fact",
+      "confidence": "medium",
+      "id": "E024",
+      "published_at": null,
+      "publisher": "湖滨茶点示例店",
+      "source_type": "official",
+      "url": "https://example.com/official/tea-shop"
     }
   ],
   "expenses_database": {
@@ -995,7 +1091,16 @@
   "places_database": {
     "field_policy": {
       "region_enabled": true,
-      "reservation_enabled": true
+      "reservation_enabled": true,
+      "tag_option_limit": 100,
+      "tag_synonyms": {
+        "减少折返": [
+          "少折返"
+        ],
+        "适合步行": [
+          "步行友好"
+        ]
+      }
     },
     "records": [
       {
@@ -1048,6 +1153,7 @@
         ],
         "name": "西湖湖滨",
         "parking_advice": "使用核验过的公共停车场，周末预留排队时间。",
+        "planning_role": "scheduled",
         "region": "杭州",
         "research_tier": "core",
         "reservation": {
@@ -1059,6 +1165,7 @@
         },
         "selected": true,
         "sort_order": 10,
+        "suitability_note": "作为湖滨步行主线的核心景观节点。",
         "tags": [
           "城市名片",
           "建议上午",
@@ -1114,6 +1221,7 @@
         ],
         "name": "湖滨示例餐厅",
         "parking_advice": "优先步行前往。",
+        "planning_role": "scheduled",
         "region": "杭州",
         "research_tier": "standard",
         "reservation": {
@@ -1125,6 +1233,7 @@
         },
         "selected": true,
         "sort_order": 20,
+        "suitability_note": "适合首日湖滨步行后顺路午餐。",
         "tags": [
           "杭帮菜",
           "午餐",
@@ -1181,6 +1290,7 @@
         ],
         "name": "杭州示例酒店",
         "parking_advice": "预订前确认住客停车规则。",
+        "planning_role": "scheduled",
         "region": "杭州",
         "research_tier": "core",
         "reservation": {
@@ -1192,6 +1302,7 @@
         },
         "selected": true,
         "sort_order": 30,
+        "suitability_note": "适合希望减少两日折返并使用行李寄存的行程。",
         "tags": [
           "靠近核心路线",
           "减少折返",
@@ -1247,6 +1358,7 @@
         ],
         "name": "杭州室内示例博物馆",
         "parking_advice": "优先公共交通或从酒店步行前往。",
+        "planning_role": "fallback",
         "region": "杭州",
         "research_tier": "standard",
         "reservation": {
@@ -1258,6 +1370,7 @@
         },
         "selected": true,
         "sort_order": 40,
+        "suitability_note": "户外步行受降雨影响时，作为同区域室内备选。",
         "tags": [
           "室内",
           "雨天友好",
@@ -1313,6 +1426,7 @@
         ],
         "name": "河坊街示例晚餐店",
         "parking_advice": "从酒店步行或乘公共交通前往。",
+        "planning_role": "scheduled",
         "region": "杭州",
         "research_tier": "standard",
         "reservation": {
@@ -1324,6 +1438,7 @@
         },
         "selected": true,
         "sort_order": 50,
+        "suitability_note": "适合衔接河坊街傍晚和夜间步行。",
         "tags": [
           "晚餐",
           "本地风味",
@@ -1379,6 +1494,7 @@
         ],
         "name": "酒店全日餐厅",
         "parking_advice": "使用酒店停车场。",
+        "planning_role": "scheduled",
         "region": "杭州",
         "research_tier": "standard",
         "reservation": {
@@ -1390,6 +1506,7 @@
         },
         "selected": true,
         "sort_order": 60,
+        "suitability_note": "适合需要节省早间通勤时间的住客。",
         "tags": [
           "早餐",
           "酒店内",
@@ -1408,6 +1525,7 @@
         "images": [],
         "name": "孤山示例午餐店",
         "parking_advice": "从景点步行前往。",
+        "planning_role": "scheduled",
         "region": "杭州",
         "research_tier": "standard",
         "reservation": {
@@ -1419,10 +1537,70 @@
         },
         "selected": true,
         "sort_order": 70,
+        "suitability_note": "适合从孤山步行终点就近午餐。",
         "tags": [
           "午餐",
           "靠近景点",
           "减少绕行"
+        ]
+      },
+      {
+        "category": "住宿",
+        "city_id": "CITY002",
+        "evidence_ids": [
+          "E023"
+        ],
+        "guide_notes": "预订前比较与核心区酒店的实际价差、通勤和停车成本。",
+        "id": "P008",
+        "images": [],
+        "name": "城东示例酒店",
+        "parking_advice": "预订前确认住客停车政策。",
+        "planning_role": "recommended",
+        "region": "杭州",
+        "research_tier": "standard",
+        "reservation": {
+          "evidence_ids": [
+            "E023"
+          ],
+          "instruction": "确认价差与通勤取舍后预订",
+          "required": true
+        },
+        "selected": false,
+        "sort_order": 80,
+        "suitability_note": "当核心区酒店价差显著且用户愿意增加通勤时选择。",
+        "tags": [
+          "价格备选",
+          "跨区通勤"
+        ]
+      },
+      {
+        "category": "美食",
+        "city_id": "CITY002",
+        "evidence_ids": [
+          "E024"
+        ],
+        "guide_notes": "作为可自由选择的加餐候选，不占用正文固定餐次。",
+        "id": "P009",
+        "images": [],
+        "name": "湖滨茶点示例店",
+        "parking_advice": "与湖滨步行共用停车方案。",
+        "planning_role": "recommended",
+        "region": "杭州",
+        "research_tier": "standard",
+        "reservation": {
+          "evidence_ids": [
+            "E024"
+          ],
+          "instruction": "",
+          "required": false
+        },
+        "selected": false,
+        "sort_order": 90,
+        "suitability_note": "用户希望在湖滨步行时增加灵活外带茶点才选择。",
+        "tags": [
+          "外带",
+          "茶点",
+          "机动加餐"
         ]
       }
     ]
@@ -1557,6 +1735,124 @@
       }
     ],
     "blocked_user_action": null,
+    "candidate_evaluations": [
+      {
+        "candidate_name": "西湖湖滨",
+        "city_id": "CITY002",
+        "evidence_ids": [
+          "E001",
+          "E002"
+        ],
+        "id": "CE001",
+        "place_ref": "P001",
+        "reason": "城市核心景观，能支撑本次湖滨步行主线。",
+        "status": "retained"
+      },
+      {
+        "candidate_name": "湖滨示例餐厅",
+        "city_id": "CITY002",
+        "evidence_ids": [
+          "E004",
+          "E011"
+        ],
+        "id": "CE002",
+        "place_ref": "P002",
+        "reason": "位于主线附近，适合首日顺路午餐。",
+        "status": "retained"
+      },
+      {
+        "candidate_name": "杭州示例酒店",
+        "city_id": "CITY002",
+        "evidence_ids": [
+          "E005",
+          "E012",
+          "E013"
+        ],
+        "id": "CE003",
+        "place_ref": "P003",
+        "reason": "区位与寄存能力可减少两日折返。",
+        "status": "retained"
+      },
+      {
+        "candidate_name": "杭州室内示例博物馆",
+        "city_id": "CITY002",
+        "evidence_ids": [
+          "E006",
+          "E014"
+        ],
+        "id": "CE004",
+        "place_ref": "P004",
+        "reason": "与核心动线同区域，适合天气影响户外游览时替换。",
+        "status": "retained"
+      },
+      {
+        "candidate_name": "河坊街示例晚餐店",
+        "city_id": "CITY002",
+        "evidence_ids": [
+          "E004",
+          "E015"
+        ],
+        "id": "CE005",
+        "place_ref": "P005",
+        "reason": "能衔接傍晚与夜间步行。",
+        "status": "retained"
+      },
+      {
+        "candidate_name": "酒店全日餐厅",
+        "city_id": "CITY002",
+        "evidence_ids": [
+          "E005",
+          "E016"
+        ],
+        "id": "CE006",
+        "place_ref": "P006",
+        "reason": "适合早间节省通勤时间。",
+        "status": "retained"
+      },
+      {
+        "candidate_name": "孤山示例午餐店",
+        "city_id": "CITY002",
+        "evidence_ids": [
+          "E004",
+          "E017"
+        ],
+        "id": "CE007",
+        "place_ref": "P007",
+        "reason": "靠近步行终点，适合第二日顺路午餐。",
+        "status": "retained"
+      },
+      {
+        "candidate_name": "城东示例酒店",
+        "city_id": "CITY002",
+        "evidence_ids": [
+          "E023"
+        ],
+        "id": "CE008",
+        "place_ref": "P008",
+        "reason": "价格敏感时可作为住宿备选，但会增加跨区通勤。",
+        "status": "retained"
+      },
+      {
+        "candidate_name": "湖滨茶点示例店",
+        "city_id": "CITY002",
+        "evidence_ids": [
+          "E024"
+        ],
+        "id": "CE009",
+        "place_ref": "P009",
+        "reason": "值得作为灵活外带加餐候选，供用户自主选择。",
+        "status": "retained"
+      },
+      {
+        "candidate_name": "远郊示例度假村",
+        "city_id": "CITY002",
+        "evidence_ids": [],
+        "id": "CE010",
+        "place_ref": null,
+        "reason": "与两日湖滨主线距离较远，不会增加有意义的选择。",
+        "status": "excluded"
+      }
+    ],
     "discovery_assistant": {
       "entry_url": "https://www.xiaohongshu.com/ai_chat",
       "override": null,
@@ -1577,7 +1873,9 @@
             "P004",
             "P005",
             "P006",
-            "P007"
+            "P007",
+            "P008",
+            "P009"
           ]
         }
       ],
@@ -1826,6 +2124,34 @@
       ],
       "status": "complete"
     },
+    "image_batch": {
+      "checked_at": "2026-08-10T12:20:00+08:00",
+      "failed_place_ids": [
+        "P007",
+        "P008",
+        "P009"
+      ],
+      "processed_place_ids": [
+        "P001",
+        "P002",
+        "P003",
+        "P004",
+        "P005",
+        "P006",
+        "P007",
+        "P008",
+        "P009"
+      ],
+      "status": "complete",
+      "verified_place_ids": [
+        "P001",
+        "P002",
+        "P003",
+        "P004",
+        "P005",
+        "P006"
+      ]
+    },
     "image_exceptions": [
       {
         "checked_source_urls": [
@@ -1869,7 +2195,7 @@
     },
     "status": "complete"
   },
-  "schema_version": "6.1",
+  "schema_version": "6.2",
   "sources_checked_at": "2026-08-10",
   "tips": {
     "contingencies": [
@@ -2009,8 +2335,62 @@
     "end_at": "2026-08-16T17:30:00+08:00",
     "origin_city_id": "CITY001",
     "start_at": "2026-08-15T07:00:00+08:00",
+    "transport_bookings": [
+      {
+        "arrival_city_id": "CITY002",
+        "arrive_at": "2026-08-15T09:30:00+08:00",
+        "booking_reference": null,
+        "depart_at": "2026-08-15T07:00:00+08:00",
+        "departure_city_id": "CITY001",
+        "id": "TRANSPORT001",
+        "kind": "self_drive",
+        "status": "planned",
+        "traveler_ids": [
+          "TRAVELER001",
+          "TRAVELER002"
+        ]
+      }
+    ],
     "transport_mode": "自驾",
-    "travelers": "2位成人"
+    "travelers": [
+      {
+        "id": "TRAVELER001",
+        "name": "主行人",
+        "origin_city_id": "CITY001",
+        "return_city_id": "CITY001",
+        "role": "primary"
+      },
+      {
+        "id": "TRAVELER002",
+        "name": "同行人",
+        "origin_city_id": "CITY001",
+        "return_city_id": "CITY001",
+        "role": "companion"
+      }
+    ]
+  },
+  "update_control": {
+    "allowed_sections": [
+      "profile",
+      "intake",
+      "trip",
+      "cities",
+      "workflow",
+      "research",
+      "travel_inventory",
+      "evidence",
+      "places_database",
+      "days",
+      "decisions",
+      "tips",
+      "checklist",
+      "expenses_database",
+      "title",
+      "sources_checked_at"
+    ],
+    "baseline_section_sha256": {},
+    "frozen_sections": [],
+    "mode": "full"
   },
   "workflow": {
     "planned_at": "2026-08-10T13:00:00+08:00",

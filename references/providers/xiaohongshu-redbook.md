@@ -102,13 +102,13 @@ webUrl
 
 ```text
 xhs.read(web_url)
-  -> note[{note_id, canonical_url, web_url, title, body, author,
+  -> note[{note_id, canonical_url, presentation_url, title, body, author,
            images[], published_at?, updated_at?, metrics?, tags?, ip_location?,
-           fetched_at, raw_snapshot_ref, field_paths}]
+           fetched_at, access_verified_at?, access_scope?, raw_snapshot_ref, field_paths}]
 
 xhs.comments(web_url, max_pages<=3)
-  -> comments[{author, body, likes?, published_at?, fetched_at,
-               raw_snapshot_ref, field_paths}]
+  -> {comment_status, comment_count?, comments[{author, body, likes?, published_at?,
+       fetched_at, raw_snapshot_ref, field_paths}]}
 ```
 
 字段映射以实际响应为准：`desc → body`，`user → author`，`time → published_at`，`last_update_time → updated_at`。发布时间与图片都是可选增强字段；正文、原帖 ID 和作者构成单篇 UGC 回读的核心字段。
@@ -122,7 +122,21 @@ xhs.comments(web_url, max_pages<=3)
 
 图片字段缺失、链接失效或视觉归属不明确时，保留正文证据并继续寻找可发布图片来源。
 
-用 `note_id` 生成 `https://www.xiaohongshu.com/explore/<note_id>` 作为 `canonical_url`，并以 `note_id + canonical_url` 去重。含 `xsec_token` 的 `webUrl` 只承担当前会话回读；工作包中的稳定证据身份使用去除 query 与 fragment 的 `canonical_url`。`search`、`board` 与 `hot_query` 承担发现，正式规划证据来自正文已读取的 `read` 结果。
+用 `note_id` 生成 `https://www.xiaohongshu.com/explore/<note_id>` 作为 `canonical_url`，并以 `note_id + canonical_url` 去重。`canonical_url` 只承担稳定身份，不默认它在当前会话可打开。含当次 `xsec_token` 的新鲜 `webUrl` 用于回读和候选 `presentation_url`；发布前在目标访问范围实际打开，成功后记录 `access_verified_at + access_scope`。链接过期时通过搜索重新获取当前可用的 `webUrl`；发布时仍无可用访问链接时，文档保留标题、作者和笔记身份作为来源标签，不输出失效可点链接。`search`、`board` 与 `hot_query` 承担发现，正式规划证据来自正文已读取的 `read` 结果。
+
+### 评论状态
+
+`comments` 读取使用三态语义：
+
+- `available_empty`：原帖或评论接口确认可读，当时评论数为 0，`comment_count=0`。
+- `available_nonempty`：确认有评论，保留当时显示的 `comment_count` 与已读样本。
+- `unavailable`：页面、权限、发页或接口无法支持结论，`comment_count=null`。
+
+评论是附加现场线索，不是每篇笔记进入 UGC 配额的必备条件。只有实测得到 `available_empty` 时才表达“0 条评论”。
+
+### 亲历性与独立性
+
+每篇原帖根据正文记录 `experience_basis=firsthand|pre_trip_list|aggregation|repost|unknown`。只有 `firsthand`、自然体验且已读正文的单篇原帖可支撑体验结论配额。同一次旅行、同一组素材、转载或明显近重复内容共用一个 `independence_group`；配额按独立组计数，不只按作者昵称计数。
 
 ## 4. 节流、断路与 Provider 切换
 
@@ -140,6 +154,6 @@ xhs.comments(web_url, max_pages<=3)
 
 ## 5. 证据落库
 
-为每篇支撑规划的笔记建立一个 evidence 记录，设置 `origin_kind=original_note`，并在统一 `read_audit` 中写入：Provider、契约版本、回读时的可用状态、`source_note_id`、`canonical_url`、`fetched_at`、原始快照引用与字段路径。证据本体保留作者、正文阅读状态、自然体验判断、当前可核验链接、具体应用以及实际存在的发布时间、图片和互动字段。
+为每篇支撑规划的笔记建立一个 evidence 记录，设置 `origin_kind=original_note`，并在统一 `read_audit` 中写入：Provider、契约版本、回读时的可用状态、`source_note_id`、`canonical_url`、`fetched_at`、原始快照引用与字段路径。证据本体保留作者、正文阅读状态、自然体验判断、`experience_basis`、`independence_group`、评论状态、发布前实测的 `presentation_url`、具体应用以及实际存在的发布时间、图片和互动字段。
 
-将原始 JSON 快照存入工作包私有目录，例如 `research/xhs/<job>/results/<id>.json`。文档展示归纳结论、稳定原帖链接与必要图片归属；地点 UGC 配额和 `research.applications` 按共享 [调研来源规则](../research-sources.md) 执行。
+将原始 JSON 快照存入工作包私有目录，例如 `research/xhs/<job>/results/<id>.json`。文档展示归纳结论、实测可用的原帖访问链接与必要图片归属；稳定笔记身份保留在工作包。地点 UGC 配额和 `research.applications` 按共享 [调研来源规则](../research-sources.md) 执行。

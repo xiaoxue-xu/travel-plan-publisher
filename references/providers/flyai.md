@@ -49,7 +49,7 @@ python3 scripts/flyai_lookup.py --output-format work-packet-query --query-id TIQ
 
 脚本 stdout 只输出规范化 JSON；不会输出原始响应、完整 stderr、环境变量、Key 或 Authorization。需要保存原始 stdout/stderr 作为私有审计时，应由受控的上层调用器分别捕获 FlyAI CLI 输出，并按第 3 节执行脱敏和访问控制；规范化脚本本身不复制凭证边界外的数据。
 
-`--output-format work-packet-query --query-id <ID>` 可直接输出 work-packet v6 的单条 `travel_inventory.queries[]` 记录：查询入参保留适配器 snake_case 以便重放，结果记录 ID 按 `<query-id>:R001` 生成并在多次查询间保持全局唯一，Provider `stable_id` 单独保留。
+`--output-format work-packet-query --query-id <ID>` 可直接输出 work-packet v6.2 的单条 `travel_inventory.queries[]` 记录：查询入参保留适配器 snake_case 以便重放，结果记录 ID 按 `<query-id>:R001` 生成并在多次查询间保持全局唯一，Provider `stable_id` 单独保留。
 
 ## 3. 认证、存储与推广归因边界
 
@@ -132,7 +132,7 @@ flyai.search(kind, input)
 
 价格缺失时保留 `null`，记录 `price_status=detail_page_required`，不得补零、猜价或沿用旧价格。图片仅在 URL 实际返回、地点一致且发布方式允许时作为候选；其权属与可发布性仍按图片证据规则核验。`jumpUrl` / `detailUrl` 原样保存为预订落地页，不解短链、不改写追踪参数；按查询身份与商品品类记录佣金资格，不承诺单笔佣金。
 
-打包适配器的 `items[]` 与 work-packet v6 结果同形：包含 `id/provider/kind/stable_id/name/city/status/price/image_url/booking_url/raw_field_paths`。`price` 固定保留 `raw/amount/currency/unit`；Provider 未返回稳定 ID 时，用类型、名称与城市生成带 `derived:` 前缀的可审计 ID，并在 `raw_field_paths.stable_id` 标明派生口径。航班名称和稳定身份由多字段组合时保留路径数组；POI 只返回详情链且没有明确票务商品信号时标为 `informational`。
+打包适配器的 `items[]` 与 work-packet v6.2 结果同形：包含 `id/provider/kind/stable_id/name/city/status/price/image_url/booking_url/raw_field_paths`。`price` 固定保留 `raw/amount/currency/unit`；Provider 未返回稳定 ID 时，用类型、名称与城市生成带 `derived:` 前缀的可审计 ID，并在 `raw_field_paths.stable_id` 标明派生口径。航班名称和稳定身份由多字段组合时保留路径数组；POI 只返回详情链且没有明确票务商品信号时标为 `informational`。
 
 ## 5. 规划应用
 
