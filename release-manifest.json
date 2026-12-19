@@ -1,6 +1,6 @@
 {
   "files": {
-    ".github/workflows/validate.yml": "977ab23259df6851f720a98501f306995294dc11326539473dcbff236eb5be16",
+    ".github/workflows/validate.yml": "3dfd1869bf1804731893327e3f6ca28dc52ac971eb28772cfba96fddcd85cbbb",
     ".gitignore": "75f3e622f975bdf67e913ab589db13841b33959ebde101bc56d054057184b265",
     "CHANGELOG.md": "79e620d1e9ee54883e12fe36c78a8ba140d3ce3a7a27dea2929e4d27aa77669f",
     "LICENSE": "26fe84645062ea0f9fd00f939f9beb647d8c3dc9f8f4bd6fdcfcfe8ad17db3f2",
