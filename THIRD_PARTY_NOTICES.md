@@ -12,6 +12,12 @@
 - 本仓库不分发 FlyAI API Key。用户必须使用自己的账号与凭证，并在落地页重新确认价格、库存、退改、付款和推广归因状态。
 - 参考：<https://open.fly.ai/>、<https://open.fly.ai/docs>。
 
+## AMap / 高德地图
+
+- 路线规划、静态地图、专属地图与导航由高德提供。用户自备访问凭证。地图和路线数据的使用、署名与分享范围遵循服务提供方的规则。
+- 生成专属地图或联网查询前，确认可以向高德传送相应行程信息。可选二维码依赖 qrcode，仓库不分发该依赖。
+- 参考：<https://lbs.amap.com/>、<https://pypi.org/project/qrcode/>。
+
 ## Redbook CLI
 
 - 本 Skill 可选兼容 `lucasygu/redbook`，用于用户已登录会话下的小红书身份确认、搜索和原帖只读回读。

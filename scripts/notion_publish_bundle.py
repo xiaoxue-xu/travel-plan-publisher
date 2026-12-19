@@ -13,7 +13,12 @@ from typing import Any, Iterable
 
 from materialize_image_assets import ImageAssetError, validate_asset_contract
 from render_trip_plan import ordered, planning_role_label, semantic_hash
-from validate_trip_plan import validate_document
+from validate_trip_plan import validate_document, _validate_update_control, Report
+from travel_details import active_fields, RATINGS, validate_details
+from travel_prose import validate_reader_copy
+from trip_constraints import validate_constraints
+from route_maps import validate_route_maps
+from revision import steps_for_update
 
 
 BUNDLE_SCHEMA_VERSION = "2.0"
@@ -140,6 +145,9 @@ def parse_page_structure(title: str, body: str) -> dict[str, Any]:
     itinerary = body.split("## 行程规划", 1)[1].split(
         '<callout icon="💡" color="yellow_bg">', 1
     )[0]
+    # Retain order and attachment position while ignoring expiring URLs.
+    extras = DAY_COLUMNS_RE.sub("\n[day]\n", itinerary)
+    extras = re.sub(r"!\[([^\]]*)\]\([^)]+\)", r"![\1]", extras)
     day_cards: list[dict[str, Any]] = []
     for position, (timeline_text, sidebar_text) in enumerate(DAY_COLUMNS_RE.findall(itinerary), start=1):
         timeline_lines = _content_lines(timeline_text)
@@ -197,14 +205,15 @@ def parse_page_structure(title: str, body: str) -> dict[str, Any]:
             if heading is None:
                 raise PublishBundleError("check List 分组需要以三级标题开始")
             items = [
-                nfm_visible_text(re.sub(r"^-\s+\[\s\]\s+", "", line))
+                nfm_visible_text(re.sub(r"^-\s+\[[ xX]\]\s*", "", line))
                 for line in lines[1:]
-                if re.match(r"^-\s+\[\s\]", line)
+                if re.match(r"^-\s+\[[ xX]\]", line)
             ]
             groups.append(
                 {
                     "title": nfm_visible_text(heading.group(1).strip()),
                     "items": items,
+                    "checked": [line.lower().startswith("- [x]") for line in lines[1:] if re.match(r"^-\s+\[[ xX]\]", line)],
                 }
             )
         checklist_rows.append({"groups": groups})
@@ -215,10 +224,12 @@ def parse_page_structure(title: str, body: str) -> dict[str, Any]:
         "title": title,
         "sections": sections,
         "day_cards": day_cards,
+        "extras": [nfm_visible_text(x) for x in _content_lines(extras)],
         "tips": {
             "container": "callout",
             "color": "yellow_bg",
             "headings": tips_headings,
+            "content": [nfm_visible_text(x) for x in _content_lines(tips_match.group(1))],
         },
         "checklist": {
             "row_column_counts": [len(row["groups"]) for row in checklist_rows],
@@ -288,6 +299,9 @@ def build_place_database(packet: dict[str, Any], packet_root: Path) -> dict[str,
             _schema_field("备注/攻略", "rich_text"),
         ]
     )
+    fields = active_fields(rows)
+    for label, _, kind in fields:
+        schema.append(_schema_field(label, kind, RATINGS if kind == "select" else None))
     if policy.get("reservation_enabled"):
         schema.append(_schema_field("预约情况", "rich_text"))
     schema.extend([_schema_field("停车建议", "rich_text"), _schema_field("图片", "files")])
@@ -311,6 +325,8 @@ def build_place_database(packet: dict[str, Any], packet_root: Path) -> dict[str,
             properties["预约情况"] = (
                 str(reservation.get("instruction") or "") if reservation.get("required") else "无需预约"
             )
+        for label, key, _ in fields:
+            properties[label] = str(row.get(key) or "")
         properties["停车建议"] = str(row.get("parking_advice") or "")
         properties["图片"] = _image_values(row, packet_root)
         records.append(
@@ -335,8 +351,21 @@ def build_place_database(packet: dict[str, Any], packet_root: Path) -> dict[str,
                 "section": "地点收集",
                 "cover_property": cover_property,
             }
-        ],
+        ] + _place_views(database, rows, cover_property),
     }
+
+
+def _place_views(database, rows, cover):
+    if not database.get("group_views"):
+        return []
+    # Preserve the complete gallery. Filtered tabs share the original data source.
+    roles = [("安排情况", role) for role in ("已安排", "备选", "推荐")]
+    categories = [("分类", kind) for kind in sorted({row["category"] for row in rows})]
+    return [{"name": f"{prop} · {value}", "type": "gallery", "cover_property": cover,
+             "filter": {"property": prop, "select": {"equals": value}}}
+            for prop, value in roles + categories if prop == "分类" or any(
+                row.get("planning_role") == {"已安排":"scheduled", "备选":"fallback", "推荐":"recommended"}[value]
+                for row in rows)]
 
 
 def build_expense_database(packet: dict[str, Any]) -> dict[str, Any]:
@@ -431,6 +460,14 @@ def database_expectation(database: dict[str, Any]) -> dict[str, Any]:
 
 
 def build_publish_bundle(packet: dict[str, Any], artifact: str, packet_root: Path) -> dict[str, Any]:
+    report = Report()
+    _validate_update_control(packet, report)
+    validate_route_maps(packet, report, packet_root)
+    validate_constraints(packet, report)
+    validate_reader_copy(packet, report)
+    validate_details(packet, report)
+    if not report.ok:
+        raise PublishBundleError(" | ".join(report.errors))
     artifact_report = validate_document(artifact, "notion", packet)
     if not artifact_report.ok:
         raise PublishBundleError("Notion artifact 验证未通过: " + " | ".join(artifact_report.errors))
@@ -440,7 +477,15 @@ def build_publish_bundle(packet: dict[str, Any], artifact: str, packet_root: Pat
         raise PublishBundleError("Notion artifact 标题需要与已验证工作包一致")
     body = publishable_body(artifact_body)
     page_structure = parse_page_structure(title, body)
-    publish_steps = build_publish_steps(body)
+    partial = packet.get("update_control", {}).get("mode") == "partial"
+    publish_steps = steps_for_update(packet) if partial else build_publish_steps(body)
+    maps = [(day["id"], day.get("route_map") or {}) for day in packet["days"]]
+    maps.append(("trip", packet.get("trip", {}).get("amap_map") or {}))
+    uploads = [
+        {"scope": scope, "asset_ref": route["asset_ref"], "asset": route["asset"],
+         "upload_mode": "notion_native_file_upload"}
+        for scope, route in maps if route.get("asset_ref")
+    ]
     databases = {
         "places": build_place_database(packet, packet_root),
         "expenses": build_expense_database(packet),
@@ -469,12 +514,15 @@ def build_publish_bundle(packet: dict[str, Any], artifact: str, packet_root: Pat
         },
         "target": {
             "parent_page_id": packet.get("profile", {}).get("output_policy", {}).get("notion_parent_id"),
-            "mode": "create",
+            "mode": "partial" if partial else "create",
+            **({"page_url": packet.get("platform_resources", {}).get("notion", {}).get("page_url"),
+                "requires_live_diff": True, "write_only_publish_steps": True} if partial else {}),
         },
         "page": {
             "title": title,
             "body": body,
             "publish_steps": publish_steps,
+            "map_uploads": uploads,
         },
         "databases": databases,
         "expected": {

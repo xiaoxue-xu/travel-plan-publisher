@@ -23,6 +23,10 @@ from materialize_image_assets import (
     validate_asset_contract,
 )
 from weather_lookup import WeatherLookupError, resolve_city, weather_emoji
+from travel_details import FOOD, MEAL_LABEL, resolved_meals, validate_details
+from trip_constraints import validate_constraints
+from travel_prose import validate_reader_copy, validate_visible_copy
+from route_maps import validate_route_maps
 
 
 TOP_LEVEL_FIELDS = (
@@ -87,7 +91,7 @@ PRIVATE_LOCATION_RE = re.compile(
     r"(?:^|\s)(?:/(?:Users|home)/[^\s]+|[A-Za-z]:\\Users\\[^\s]+|https?://\S+)",
     re.I,
 )
-MEAL_TYPES = {"breakfast", "lunch", "dinner"}
+MEAL_TYPES = set(MEAL_LABEL)
 RESEARCH_TIERS = {"core", "standard", "transport_only"}
 PLANNING_ROLES = {"scheduled", "fallback", "recommended"}
 STRICT_RESEARCH_ROLES = {"scheduled", "fallback"}
@@ -139,7 +143,7 @@ XHS_ACCESS_SCOPES = {
     "provider_session",
 }
 TIMELINE_FORBIDDEN = re.compile(r"选择理由|安排理由|为什么这样安排|Plan\s*B|备用路线|备选酒店|备选餐厅", re.I)
-SIDEBAR_FORBIDDEN = re.compile(r"待办|选择理由|安排理由|为什么这样安排|取舍|Plan\s*B", re.I)
+SIDEBAR_FORBIDDEN = re.compile(r"选择理由|安排理由|为什么这样安排|取舍|Plan\s*B", re.I)
 PLACEHOLDER_RE = re.compile(r"\{\{[^{}]+\}\}|\{[A-Z][A-Z0-9_]*\}|\bTODO\b|xx:xx|\?\?\?|？？？", re.I)
 TITLE_MARKETING_RE = re.compile(r"攻略大全|保姆级|说走就走|遇见美好|必打卡|网红打卡", re.I)
 TITLE_METADATA_RE = re.compile(r"(?:\d+|一|二|三|四|五|六|七|八|九|十)[日天]游|自由行攻略|自驾攻略|行程规划", re.I)
@@ -981,6 +985,21 @@ def _validate_update_control(packet: dict[str, Any], report: Report) -> None:
         "update_control.baseline_section_sha256",
         report,
     )
+    if mode == "partial":
+        ids_by_section = _require_object(control.get("record_ids", {}), "update_control.record_ids", report)
+        scopes = list(ids_by_section.items())
+        if "day_ids" in control:
+            scopes.append(("days", control["day_ids"]))
+        if "days" in ids_by_section:
+            report.error("update_control.record_ids", "日期范围请填写 day_ids")
+        for section, ids in scopes:
+            if section not in {"days", "places_database", "expenses_database"} or (ids and section not in allowed):
+                report.error("update_control", "指定记录应属于允许修改的章节")
+                continue
+            rows = packet.get(section) if section == "days" else packet.get(section, {}).get("records")
+            known_ids = {row.get("id") for row in (rows or []) if isinstance(row, dict)}
+            if not isinstance(ids, list) or not ids or any(not isinstance(i, str) or i not in known_ids for i in ids):
+                report.error("update_control", "请填写存在的日期或记录 ID")
     if mode == "full":
         if frozen or hashes:
             report.error("update_control", "full 更新使用空冻结集与空基线哈希")
@@ -1919,7 +1938,7 @@ def _validate_alternative(
     ref = alt.get("place_ref")
     if ref and ref not in places:
         report.error(f"{location}.place_ref", "引用的备选地点不存在")
-    elif ref and places[ref].get("category") != expected_category:
+    elif ref and places[ref].get("category") not in (FOOD if expected_category == "美食" else {expected_category}):
         report.error(f"{location}.place_ref", f"备选地点分类必须是{expected_category}")
     elif ref and _planning_role(packet, str(ref), places[ref]) not in {"scheduled", "fallback"}:
         report.error(f"{location}.place_ref", "具体备选地点必须标记 planning_role=fallback")
@@ -2086,8 +2105,6 @@ def _validate_days(
             local_events.items(),
             key=lambda pair: (pair[1].get("sort_order", 10**9), pair[0]),
         )
-        previous_end: int | None = None
-        current_day_offset = 0
         for event_id, event in sorted_events:
             if event_id in events:
                 report.error(f"{location}.timeline[{event_id}].id", "事件 ID 必须全局唯一")
@@ -2103,9 +2120,6 @@ def _validate_days(
                 if not _nonempty(event.get(field_name)):
                     report.error(f"{event_location}.{field_name}", "必填")
             start_minutes = _parse_time(event.get("start_time"), f"{event_location}.start_time", report)
-            absolute_start = current_day_offset * 1440 + start_minutes if start_minutes is not None else None
-            if previous_end is not None and absolute_start is not None and absolute_start < previous_end:
-                report.error(event_location, "按 sort_order/id 排序后时间倒序或与上一移动事件重叠")
             if kind == "transit":
                 arrival_minutes = _parse_time(event.get("arrival_time"), f"{event_location}.arrival_time", report)
                 offset = event.get("arrival_day_offset", 0)
@@ -2113,12 +2127,6 @@ def _validate_days(
                     report.error(f"{event_location}.arrival_day_offset", "只能是 0 或 1")
                 if start_minutes is not None and arrival_minutes is not None and offset == 0 and arrival_minutes < start_minutes:
                     report.error(event_location, "到达时间早于出发时间，跨夜时必须设 arrival_day_offset=1")
-                if arrival_minutes is not None:
-                    previous_end = (current_day_offset + int(offset or 0)) * 1440 + arrival_minutes
-                if offset == 1:
-                    current_day_offset += 1
-            elif absolute_start is not None:
-                previous_end = absolute_start
             note = str(event.get("note") or "")
             if TIMELINE_FORBIDDEN.search(note):
                 report.error(f"{event_location}.note", "左栏备注只能写执行事项，不得写理由或备选")
@@ -2144,8 +2152,11 @@ def _validate_days(
         sidebar = day.get("sidebar", {}) if isinstance(day.get("sidebar"), dict) else {}
         lodging = _require_object(sidebar.get("lodging"), f"{location}.sidebar.lodging", report)
         lodging_status = lodging.get("status")
-        if lodging_status not in {"hotel", "not_required"}:
-            report.error(f"{location}.sidebar.lodging.status", "只能是 hotel 或 not_required")
+        if lodging_status in {"home", "host", "car", "overnight_transit"}:
+            if not _nonempty(lodging.get("label")):
+                report.error(f"{location}.sidebar.lodging.label", "写清在哪儿过夜")
+        elif lodging_status not in {"hotel", "not_required"}:
+            report.error(f"{location}.sidebar.lodging.status", "住宿方式无效")
         if lodging_status == "hotel":
             ref = lodging.get("place_ref")
             if ref not in places or places.get(ref, {}).get("category") != "住宿":
@@ -2157,6 +2168,8 @@ def _validate_days(
         _validate_alternative(packet, lodging.get("alternative"), f"{location}.sidebar.lodging.alternative", places, "住宿", report)
 
         meals = _require_list(sidebar.get("meals"), f"{location}.sidebar.meals", report)
+        if isinstance(sidebar.get("meals"), list) and isinstance(day.get("timeline"), list) and all(isinstance(m, dict) for m in meals):
+            meals = resolved_meals(day, places, report)
         seen_meals: set[str] = set()
         timeline_by_place: dict[str, list[dict[str, Any]]] = {}
         for event in timeline:
@@ -2171,7 +2184,10 @@ def _validate_days(
                 report.error(f"{location}.sidebar.meals[{position}].meal_type", "同一日同一餐次不得重复")
             seen_meals.add(meal_type)
             ref = meal.get("place_ref")
-            if ref not in places or places.get(ref, {}).get("category") != "美食":
+            if not ref and meal.get("source") in {"packed", "hosted", "onboard"}:
+                if not _nonempty(meal.get("label")):
+                    report.error(f"{location}.sidebar.meals[{position}].label", "写清吃什么或在哪儿吃")
+            elif ref not in places or places.get(ref, {}).get("category") not in FOOD:
                 report.error(f"{location}.sidebar.meals[{position}].place_ref", "必须引用分类为美食的具体店名")
             elif _planning_role(packet, str(ref), places[ref]) != "scheduled":
                 report.error(f"{location}.sidebar.meals[{position}].place_ref", "就餐地点必须标记 planning_role=scheduled")
@@ -2244,6 +2260,11 @@ def _validate_decisions(
                     if ref not in place_ids:
                         report.error(f"{alt_location}.place_ref", "具体备选地点同时列入 decision.place_ids")
             elif kind == "place" or option in place_names:
+                if packet.get("schema_version") in {"6.0", "6.1"} and kind is None:
+                    matches = [key for key, row in places.items() if row.get("name") == option]
+                    if len(matches) == 1 and (matches[0] in place_ids or
+                            _planning_role(packet, matches[0], places[matches[0]]) == "scheduled"):
+                        continue
                 report.error(f"{alt_location}.place_ref", "具体 POI 候选必须使用 place_ref 回指地点收集")
         _refs(item.get("evidence_ids"), evidence, f"{location}.evidence_ids", report)
         if item.get("day_id") is not None and item.get("day_id") not in days:
@@ -4037,6 +4058,10 @@ def validate_packet(
     )
     _validate_preference_exceptions(packet, places, decisions, report)
     _validate_expenses(packet, inventory_audit["results"], report)
+    validate_details(packet, report)
+    validate_constraints(packet, report)
+    validate_route_maps(packet, report, context.packet_dir)
+    validate_reader_copy(packet, report)
     checklist = _require_object(packet.get("checklist"), "checklist", report)
     for key in ("important", "electronics", "daily", "clothing", "medical", "cosmetics", "bring", "take_home"):
         _require_list(checklist.get(key), f"checklist.{key}", report)
@@ -4062,8 +4087,6 @@ def _heading_sections(text: str) -> list[str]:
 def _validate_plain_sidebar(value: str, location: str, report: Report) -> None:
     if re.search(r"\*\*(?:天气|入住|就餐)\*\*|<strong>(?:天气|入住|就餐)</strong>", value):
         report.error(location, "右栏使用天气首行、入住段落和适用餐次直接表达")
-    if "入住：" not in value:
-        report.error(location, "右栏需要包含“入住：{{酒店名}}”段落")
     meal_labels = re.findall(r"(早餐|午餐|晚餐)：", value)
     meal_order = {"早餐": 10, "午餐": 20, "晚餐": 30}
     if meal_labels != sorted(set(meal_labels), key=meal_order.get):
@@ -4099,7 +4122,7 @@ def _validate_common_document(text: str, platform: str, report: Report) -> None:
                 report.error(f"document.timeline[{position}]", "左栏出现决策理由或 Plan B")
         for position, value in enumerate(sidebars):
             if SIDEBAR_FORBIDDEN.search(value):
-                report.error(f"document.sidebar[{position}]", "右栏出现待办、决策理由、取舍或 Plan B")
+                report.error(f"document.sidebar[{position}]", "右栏出现决策理由、取舍或 Plan B")
             _validate_plain_sidebar(value, f"document.sidebar[{position}]", report)
     elif platform == "notion":
         columns = _notion_itinerary_columns(text)
@@ -4109,7 +4132,7 @@ def _validate_common_document(text: str, platform: str, report: Report) -> None:
             if TIMELINE_FORBIDDEN.search(timeline):
                 report.error(f"document.timeline[{position}]", "左栏出现决策理由或 Plan B")
             if SIDEBAR_FORBIDDEN.search(sidebar):
-                report.error(f"document.sidebar[{position}]", "右栏出现待办、决策理由、取舍或 Plan B")
+                report.error(f"document.sidebar[{position}]", "右栏出现决策理由、取舍或 Plan B")
             _validate_plain_sidebar(sidebar, f"document.sidebar[{position}]", report)
     if platform != "notion" and "TRAVEL_SEMANTIC_SHA256:" not in text and "travel-semantic-sha256" not in text:
         report.error("document.semantic_hash", "缺少跨平台语义指纹")
@@ -4141,7 +4164,7 @@ def _validate_feishu_document(text: str, report: Report) -> None:
         if TIMELINE_FORBIDDEN.search(timeline_text):
             report.error(f"document.timeline[{position}]", "左栏出现决策理由或 Plan B")
         if SIDEBAR_FORBIDDEN.search(sidebar_text):
-            report.error(f"document.sidebar[{position}]", "右栏出现待办、决策理由、取舍或 Plan B")
+            report.error(f"document.sidebar[{position}]", "右栏出现决策理由、取舍或 Plan B")
         timeline_children = list(columns[0])
         sidebar_children = list(columns[1])
         date_heading = timeline_children[0] if timeline_children else None
@@ -4248,13 +4271,14 @@ def _validate_notion_layout(text: str, report: Report) -> None:
     checklist_rows = re.findall(r"<columns>(.*?)</columns>", checklist_section, re.S)
     if [row.count("<column ratio=") for row in checklist_rows] != [3, 3, 2]:
         report.error("document.checklist", "check List 需要使用三行 3+3+2 分栏")
-    if "- [ ]" not in checklist_section:
+    if not re.search(r"- \[[ xX]\]", checklist_section):
         report.error("document.checklist", "check List 需要使用原生 checkbox")
 
 
 def validate_document(text: str, platform: str, packet: dict[str, Any] | None = None) -> Report:
     report = Report()
     _validate_common_document(text, platform, report)
+    validate_visible_copy(text, report)
     if platform == "local":
         _validate_local_layout(text, report)
         if "<!-- PLACE_DATABASE_LOCAL -->" not in text or "| 地点 |" not in text:
@@ -4270,8 +4294,10 @@ def validate_document(text: str, platform: str, packet: dict[str, Any] | None = 
     else:
         _validate_feishu_document(text, report)
     if packet is not None:
-        from render_trip_plan import semantic_hash
+        from render_trip_plan import render, semantic_hash
 
+        if text.strip() != render(packet, platform).strip():
+            report.error("document.content", "文档与当前工作包的渲染结果不一致，请核对修改后再生成")
         expected = semantic_hash(packet)
         if platform != "notion" and expected not in text:
             report.error("document.semantic_hash", "与工作包语义指纹不一致")

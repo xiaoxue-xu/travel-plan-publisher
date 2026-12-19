@@ -59,6 +59,16 @@
         "CITY001",
         "CITY002"
       ],
+      "daily_tasks": [
+        {
+          "checked": false,
+          "text": "把停车位置拍下来"
+        },
+        {
+          "checked": false,
+          "text": "睡前看一眼博物馆的预约结果"
+        }
+      ],
       "date": "2026-08-15",
       "decision_ids": [
         "D001",
@@ -74,7 +84,6 @@
         "meals": [
           {
             "meal_type": "lunch",
-            "note": "根据同行人数选择杭帮菜",
             "place_ref": "P002",
             "sort_order": 20
           },
@@ -112,13 +121,13 @@
       },
       "timeline": [
         {
-          "activity": "抵达后开始湖滨步行游览",
+          "activity": "停车",
           "arrival_day_offset": 0,
           "arrival_time": "09:30",
           "destination": "杭州西湖湖滨",
           "id": "EV001",
           "kind": "transit",
-          "note": "从已核验的公共停车场步行进入",
+          "note": "从停车场步行进入",
           "origin": "上海",
           "place_ref": "P001",
           "sort_order": 10,
@@ -126,11 +135,10 @@
           "transport_mode": "自驾"
         },
         {
-          "activity": "沿湖短线步行游览",
+          "activity": "散步",
           "destination": "西湖湖滨",
           "id": "EV002",
           "kind": "onsite",
-          "note": "根据体力控制步行范围",
           "place_ref": "P001",
           "sort_order": 20,
           "start_time": "09:30"
@@ -158,11 +166,10 @@
           "transport_mode": "步行"
         },
         {
-          "activity": "完成傍晚短线漫步",
+          "activity": "逛逛，走累了就在湖边歇一会儿",
           "destination": "西湖湖滨",
           "id": "EV005",
           "kind": "onsite",
-          "note": "根据体力缩短步行范围",
           "place_ref": "P001",
           "sort_order": 50,
           "start_time": "15:30"
@@ -177,7 +184,7 @@
           "start_time": "18:30"
         },
         {
-          "activity": "完成夜间短线散步",
+          "activity": "沿湖走走，看看夜景",
           "arrival_day_offset": 0,
           "arrival_time": "20:20",
           "destination": "西湖湖滨",
@@ -190,7 +197,7 @@
           "transport_mode": "步行"
         },
         {
-          "activity": "返回酒店休息",
+          "activity": "回房休息",
           "arrival_day_offset": 0,
           "arrival_time": "21:35",
           "destination": "杭州示例酒店",
@@ -258,13 +265,13 @@
           "start_time": "08:00"
         },
         {
-          "activity": "继续湖滨与孤山方向游览",
+          "activity": "沿湖往孤山走",
           "arrival_day_offset": 0,
           "arrival_time": "09:20",
           "destination": "西湖湖滨",
           "id": "EV008",
           "kind": "transit",
-          "note": "退房后将行李寄存在酒店",
+          "note": "出门前先退房，把行李寄存在前台",
           "origin": "杭州示例酒店",
           "place_ref": "P001",
           "sort_order": 20,
@@ -281,7 +288,7 @@
           "start_time": "12:00"
         },
         {
-          "activity": "领取行李并结束行程",
+          "activity": "取行李",
           "arrival_day_offset": 0,
           "arrival_time": "17:00",
           "destination": "杭州示例酒店",
@@ -331,7 +338,7 @@
       ],
       "contingency_id": null,
       "day_id": "DAY01",
-      "decision": "选择07:00从上海自驾出发",
+      "decision": "早上 7 点从上海开车走",
       "discovery_claim_ids": [
         "DC002"
       ],
@@ -348,10 +355,10 @@
       "place_ids": [
         "P001"
       ],
-      "reason": "相比09:00高铁，07:00自驾能更早进入湖滨且减少到站后的二次换乘，更符合保留上午步行窗口的目标。",
+      "reason": "比坐 9 点的高铁早到湖滨，省去出站换车，午饭前还能沿湖走走。",
       "requires_contingency": false,
       "scope": "day",
-      "tradeoff": "需要早起，并承担驾驶疲劳和停车不确定性。",
+      "tradeoff": "得早起，周末停车也可能排队。",
       "user_fixed": false
     },
     {
@@ -387,7 +394,7 @@
       ],
       "contingency_id": null,
       "day_id": "DAY01",
-      "decision": "选择杭州示例酒店",
+      "decision": "住杭州示例酒店",
       "event_ids": [
         "EV004",
         "EV010"
@@ -403,10 +410,10 @@
       "place_ids": [
         "P003"
       ],
-      "reason": "湖滨住宿能同时服务首日下午、次日上午和行李寄存，相比城东住宿减少多次跨区移动。",
+      "reason": "两天都在湖滨玩，住这儿省了往返城东的时间，退房后也方便回来取行李。",
       "requires_contingency": false,
       "scope": "trip",
-      "tradeoff": "可能需要接受更高房价，真实预订前需比较当日价差。",
+      "tradeoff": "房价可能比城东高。",
       "user_fixed": false
     },
     {
@@ -442,7 +449,7 @@
       ],
       "contingency_id": "C001",
       "day_id": "DAY02",
-      "decision": "把第二天户外步行安排在上午",
+      "decision": "上午走到孤山",
       "event_ids": [
         "EV008",
         "EV009"
@@ -461,10 +468,10 @@
         "P004",
         "P007"
       ],
-      "reason": "先完成湖滨步行能保留核心体验；若天气恶化，已调研的室内博物馆可承担替代，而不会破坏返程边界。",
+      "reason": "午饭就在孤山附近吃，下午有时间回酒店取行李，17:30 前能结束。",
       "requires_contingency": true,
       "scope": "day",
-      "tradeoff": "需要提前退房并寄存行李。",
+      "tradeoff": "早饭后得先退房、寄存行李。",
       "user_fixed": false
     }
   ],
@@ -1111,7 +1118,7 @@
           "E002",
           "E010"
         ],
-        "guide_notes": "从湖滨进入，按体力选择短线步行；真实行程须复核活动和临时管制。",
+        "guide_notes": "从湖滨沿湖走一段，遇到活动封路就原路折返。",
         "id": "P001",
         "images": [
           {
@@ -1152,7 +1159,7 @@
           }
         ],
         "name": "西湖湖滨",
-        "parking_advice": "使用核验过的公共停车场，周末预留排队时间。",
+        "parking_advice": "车停在公共停车场，周末多留点时间排队。",
         "planning_role": "scheduled",
         "region": "杭州",
         "research_tier": "core",
@@ -1165,7 +1172,7 @@
         },
         "selected": true,
         "sort_order": 10,
-        "suitability_note": "作为湖滨步行主线的核心景观节点。",
+        "suitability_note": "上午沿湖散步，晚饭后还能回来看看夜景。",
         "tags": [
           "城市名片",
           "建议上午",
@@ -1179,7 +1186,7 @@
           "E004",
           "E011"
         ],
-        "guide_notes": "按同行人数点菜，真实行程须复核菜单、价格和营业时间。",
+        "guide_notes": "两个人吃杭帮菜，先问问每道菜的分量。",
         "id": "P002",
         "images": [
           {
@@ -1220,7 +1227,7 @@
           }
         ],
         "name": "湖滨示例餐厅",
-        "parking_advice": "优先步行前往。",
+        "parking_advice": "",
         "planning_role": "scheduled",
         "region": "杭州",
         "research_tier": "standard",
@@ -1233,7 +1240,7 @@
         },
         "selected": true,
         "sort_order": 20,
-        "suitability_note": "适合首日湖滨步行后顺路午餐。",
+        "suitability_note": "逛完湖滨，走过去吃午饭正好顺路。",
         "tags": [
           "杭帮菜",
           "午餐",
@@ -1248,7 +1255,7 @@
           "E012",
           "E013"
         ],
-        "guide_notes": "真实行程须核验房态、价格、早餐、停车和入住退房政策。",
+        "guide_notes": "订房时看清房价含几份早餐、最晚几点退房。",
         "id": "P003",
         "images": [
           {
@@ -1289,7 +1296,7 @@
           }
         ],
         "name": "杭州示例酒店",
-        "parking_advice": "预订前确认住客停车规则。",
+        "parking_advice": "订房前问清住客停车怎么收费。",
         "planning_role": "scheduled",
         "region": "杭州",
         "research_tier": "core",
@@ -1302,7 +1309,7 @@
         },
         "selected": true,
         "sort_order": 30,
-        "suitability_note": "适合希望减少两日折返并使用行李寄存的行程。",
+        "suitability_note": "两天都逛湖滨，退房后还能把行李寄在前台。",
         "tags": [
           "靠近核心路线",
           "减少折返",
@@ -1370,7 +1377,7 @@
         },
         "selected": true,
         "sort_order": 40,
-        "suitability_note": "户外步行受降雨影响时，作为同区域室内备选。",
+        "suitability_note": "下雨不方便沿湖走，约到票就来这里。",
         "tags": [
           "室内",
           "雨天友好",
@@ -1384,7 +1391,7 @@
           "E004",
           "E015"
         ],
-        "guide_notes": "真实计划须复核等位和营业时间。",
+        "guide_notes": "想在 20:00 前吃完，到店先问要等多久。",
         "id": "P005",
         "images": [
           {
@@ -1438,7 +1445,7 @@
         },
         "selected": true,
         "sort_order": 50,
-        "suitability_note": "适合衔接河坊街傍晚和夜间步行。",
+        "suitability_note": "在河坊街吃完晚饭，走回湖滨看夜景。",
         "tags": [
           "晚餐",
           "本地风味",
@@ -1452,7 +1459,7 @@
           "E005",
           "E016"
         ],
-        "guide_notes": "早餐权益与开放时间须在真实行程中逐店核验。",
+        "guide_notes": "入住时问清早餐几点开始、房费包不包含双早。",
         "id": "P006",
         "images": [
           {
@@ -1506,7 +1513,7 @@
         },
         "selected": true,
         "sort_order": 60,
-        "suitability_note": "适合需要节省早间通勤时间的住客。",
+        "suitability_note": "就在酒店里，吃完早饭再退房。",
         "tags": [
           "早餐",
           "酒店内",
@@ -1520,7 +1527,7 @@
           "E004",
           "E017"
         ],
-        "guide_notes": "真实计划须复核营业时间和等位。",
+        "guide_notes": "",
         "id": "P007",
         "images": [],
         "name": "孤山示例午餐店",
@@ -1537,7 +1544,7 @@
         },
         "selected": true,
         "sort_order": 70,
-        "suitability_note": "适合从孤山步行终点就近午餐。",
+        "suitability_note": "走到孤山就近吃午饭，省得再往回走。",
         "tags": [
           "午餐",
           "靠近景点",
@@ -1550,7 +1557,7 @@
         "evidence_ids": [
           "E023"
         ],
-        "guide_notes": "预订前比较与核心区酒店的实际价差、通勤和停车成本。",
+        "guide_notes": "把两天往返湖滨的路费和停车费加上，再比房价。",
         "id": "P008",
         "images": [],
         "name": "城东示例酒店",
@@ -1562,12 +1569,12 @@
           "evidence_ids": [
             "E023"
           ],
-          "instruction": "确认价差与通勤取舍后预订",
+          "instruction": "选好房型后订房",
           "required": true
         },
         "selected": false,
         "sort_order": 80,
-        "suitability_note": "当核心区酒店价差显著且用户愿意增加通勤时选择。",
+        "suitability_note": "湖滨房价高、又不介意多跑两趟时可以选这里。",
         "tags": [
           "价格备选",
           "跨区通勤"
@@ -1579,11 +1586,11 @@
         "evidence_ids": [
           "E024"
         ],
-        "guide_notes": "作为可自由选择的加餐候选，不占用正文固定餐次。",
+        "guide_notes": "",
         "id": "P009",
         "images": [],
         "name": "湖滨茶点示例店",
-        "parking_advice": "与湖滨步行共用停车方案。",
+        "parking_advice": "车留在湖滨停车场，走过去就行。",
         "planning_role": "recommended",
         "region": "杭州",
         "research_tier": "standard",
@@ -1596,7 +1603,7 @@
         },
         "selected": false,
         "sort_order": 90,
-        "suitability_note": "用户希望在湖滨步行时增加灵活外带茶点才选择。",
+        "suitability_note": "逛湖滨走饿了，可以顺手带份茶点。",
         "tags": [
           "外带",
           "茶点",
@@ -2200,11 +2207,11 @@
   "tips": {
     "contingencies": [
       {
-        "action": "取消上午湖滨长距离步行，改为已完成预约核验的室内博物馆路线",
+        "action": "改去杭州室内示例博物馆",
         "day_id": "DAY02",
         "id": "C001",
-        "reason": "室内路线位于同一区域，仍可保留午餐和17:30结束边界",
-        "trigger": "若规划快照显示2026-08-16杭州阵雨，或现场降雨已明显影响步行",
+        "reason": "离湖滨近，午饭照旧，17:30 前能结束",
+        "trigger": "08.16 杭州阵雨预报，早上雨大到不方便沿湖走，且已约到上午场",
         "weather_evidence_ids": [
           "E009"
         ]
@@ -2216,14 +2223,13 @@
       "D003"
     ],
     "notes": [
-      "示例天气仅用于验证数据结构，真实规划在规划时查询并记录快照；营业信息在规划时核验",
-      "博物馆预约成功后再将其作为确定锚点"
+      "这份示例里的天气和店名只作演示。",
+      "博物馆要分时预约，约到上午场再去。"
     ],
-    "overall_route": "首日完成跨城移动并在湖滨形成步行闭环，次日继续同一区域，减少跨区折返和行李搬运。",
+    "overall_route": "第一天逛西湖，去河坊街吃晚饭，再沿湖看夜景。第二天轻装走到孤山，回酒店取了行李再走。",
     "recheck_items": [
-      "核验酒店房态、价格、早餐和停车权益",
-      "确认博物馆预约结果",
-      "复核餐厅营业时间和等位情况"
+      "订房前比一下两家酒店的房价，算上早餐和停车费。",
+      "出发前看一眼博物馆预约结果和入馆时段。"
     ]
   },
   "title": "一湖烟水入杭城｜沿着晨光慢行西子湖畔",

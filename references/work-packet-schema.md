@@ -659,7 +659,7 @@
 }
 ```
 
-渲染顺序固定为天气、入住、就餐，右栏不接受其他模块。
+右栏依次显示天气、实际过夜安排、适用餐次和可选的当天要做。每天可以有 `daily_tasks:[{"text":"带好预约码","checked":false}]`，位于 day 上，与 sidebar 同级。每日任务和物品清单都支持字符串或含 text、checked 及可选 id 的对象。
 
 ### 天气
 
@@ -673,16 +673,18 @@
 
 ### 入住
 
-- `status` 为 `hotel` 或 `not_required`。`hotel` 必须有分类为住宿的 `place_ref`。
+- `hotel` 通过 `place_ref` 引用住宿；`not_required` 省略此行。`home / host / car / overnight_transit` 在 `label` 写明回家、借宿、车宿地点或夜班交通。
 - 可选 `alternative` 结构为 `place_ref + trigger + reason`，三者缺一不可。无真实必要时省略。
 
 ### 就餐
 
-- `meal_type` 为 `breakfast`、`lunch`、`dinner`；渲染时固定按此顺序，只显示实际适用餐次。
-- 每餐必须引用分类为美食的具体地点，不允许“附近解决”“景区内自选”等泛化文本。
+- `meal_type` 为 `breakfast`、`lunch`、`dinner`、`supper`；渲染时固定按此顺序，只显示实际适用餐次。
+- 门店用餐引用美食或餐厅地点。非门店餐填 `source=packed|hosted|onboard` 和 `label`（如“车上吃自带的三明治”）。
 - 行程开始前已结束的餐次不规划、不留空占位。
 - 可选 `alternative` 同样必须包含 `place_ref + trigger + reason`。
-- 右栏的三餐摘要与左栏事件顺序相互独立；`dinner` 只表示晚餐门店，当天结束点由 `timeline` 的真实最后事件确定。夜宵留在左栏时间线，不扩展 `meal_type` 枚举。
+- 右栏的三餐摘要与左栏事件顺序相互独立；`dinner` 只表示晚餐门店，当天结束点由 `timeline` 的真实最后事件确定。夜宵可标 `supper`。时间线用 `meal_type` 标门店餐次，右栏自动取主店；一餐多站明确主店，其余写 note。历史数据只对“提前午餐”等明确动作补全。
+
+路线与人物字段见[行程选项](itinerary-options.md)，`route_map` 与 `amap_map` 见[路线图](route-maps.md)。地点比较字段见[数据库](database-schemas.md)。修订范围见[局部修订](revision.md)。
 
 ## 9. 决策与 Tips
 

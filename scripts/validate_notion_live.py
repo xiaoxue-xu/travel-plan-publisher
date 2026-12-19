@@ -323,6 +323,7 @@ def _normalize_notion_database_text(value: str) -> dict[str, Any]:
                 "type": _normalize_type(item.get("type")),
                 "inline": False,
                 "cover_property": str(cover).strip() if cover else None,
+                "filter": item.get("filter"),
                 "data_source_id": _data_source_id(
                     item.get("dataSourceUrl")
                     or item.get("data_source_url")
@@ -384,6 +385,7 @@ def normalize_database_fetch(snapshot: Any) -> dict[str, Any]:
                 "type": view_type,
                 "inline": bool(item.get("inline") if "inline" in item else item.get("is_inline", False)),
                 "cover_property": str(cover).strip() if cover else None,
+                "filter": item.get("filter"),
                 "data_source_id": _data_source_id(
                     item.get("dataSourceUrl")
                     or item.get("data_source_url")
@@ -703,7 +705,7 @@ def _validate_live_images(
         if position >= len(actual):
             continue
         reference = _normalize_file_reference(actual[position])
-        if reference["kind"] != "notion_hosted":
+        if reference["kind"] != "notion_hosted" or (reference["url"] and not _is_notion_hosted_url(reference["url"])):
             report.error(item_path, "图片需要通过 Notion 原生上传，不接受外部 HTTP 热链")
             continue
         url = reference["url"]
@@ -718,7 +720,7 @@ def _validate_live_images(
                 metadata = inspect_image_bytes(media_fetcher(url))
                 media_cache[url] = metadata
         except (OSError, ImageAssetError, ValueError) as exc:
-            report.error(item_path, f"Notion 图片实际不可见或不是有效图片: {exc}")
+            report.error(item_path, "Notion 图片实际不可见或不是有效图片；先重新回读获取当前文件地址")
             continue
         canonical = {
             "name": str(expected_file.get("name") or ""),
@@ -867,6 +869,13 @@ def _validate_database(
         "section": expected_view["section"],
         "cover_property": live_view.get("cover_property"),
     }
+    tabs = []
+    for tab in database["views"][1:]:
+        found = [v for v in live_fetch["views"] if v.get("name") == tab["name"]]
+        if len(found) != 1 or _data_source_id(found[0].get("data_source_id")) != fetch_data_source_id:
+            report.error(f"databases.{key}.views", "找不到对应数据源的分组视图：" + tab["name"])
+            continue
+        tabs.append({field: found[0].get(field) for field in tab})
     return {
         "title": live_fetch["title"],
         "primary_property": primary,
@@ -874,7 +883,7 @@ def _validate_database(
         "record_count": len(records),
         "record_identities": sorted(identities),
         "records": normalized_records,
-        "views": [normalized_view],
+        "views": [normalized_view, *tabs],
     }
 
 
@@ -916,6 +925,11 @@ def validate_live_snapshots(
     try:
         title, body = split_artifact(page_fetch_text)
         live_page = parse_page_structure(title, body)
+        route_files = bundle["page"].get("map_uploads", [])
+        if route_files:
+            itinerary = body.split("## 行程规划", 1)[1].split("<callout", 1)[0]
+            urls = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", itinerary)
+            _validate_live_images("page.routes", route_files, urls, report, resolved_media_fetcher, media_cache)
     except PublishBundleError as exc:
         report.error("page.structure", str(exc))
         live_page = {
@@ -972,7 +986,7 @@ def validate_live_snapshots(
     }
     live_page["inline_views"] = [
         {"database": key, **live_databases[key]["views"][0]}
-        for key in ("places", "expenses")
+        for key in ("places", "expenses") if live_databases[key].get("views")
     ]
     live_structure = {"page": live_page, "databases": live_databases}
     report.live_structure_sha256 = sha256_json(live_structure)

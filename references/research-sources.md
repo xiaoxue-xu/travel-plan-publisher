@@ -32,7 +32,7 @@
 
 点点检索结果承担 discovery/synthesis 作用。页面暴露稳定单篇链接时，将其保存为 `recalled_notes`，claim 以 `recalled_note_ids` 引用；页面只提供聚合回答和综合数量时，保持 `recalled_notes=[]`，根据回答生成待查证 claim，再用 Redbook 在同 scope/topic 内搜索并逐篇回读原帖，claim 以 `corroborating_note_ids` 引用这些后续原帖的 `read_audit.source_note_id`。后续回读在 evidence 的 `read_audit` 中使用 `rechecked_at + recheck_receipt_ref` 保存可核验回执。Redbook 直搜结果保持在后续佐证链，不写入点点 `recalled_notes`。
 
-每个目的地 scope 至少保留一条点点目的地全景 claim 链，并保留跨城或总体路线的 route claim 链。链路可为“claim → 直接召回原帖”，也可为“聚合 claim → 后续 Redbook 佐证原帖”，最终都进入逐篇正文 evidence 与 scope 内保留 POI application。食物、住宿、停车等主题的完整性由合格原帖 evidence/application 验证，可来自点点链或 Redbook 直接调研。`scheduled` POI 按 core 2 个独立组、standard 1 个独立组完成亲历原帖覆盖；其他保留地点按其可见结论完成分层证据。
+每个目的地 scope 至少保留一条点点目的地全景 claim 链，并保留跨城或总体路线的 route claim 链。链路可为“claim → 直接召回原帖”，也可为“聚合 claim → 后续 Redbook 佐证原帖”，最终都进入逐篇正文 evidence 与 scope 内保留 POI application。食物、住宿、停车等主题的完整性由合格原帖 evidence/application 验证，可来自点点链或 Redbook 直接调研。`scheduled / fallback` POI 按 core 2 个独立组、standard 1 个独立组完成亲历原帖覆盖；其他保留地点按其可见结论完成分层证据。
 
 空结果或无可回读原帖的会话记为 `needs_refinement`，以 `refinement_reason` 记录收窄方向，并不完成对应检索。同一必需检索两次定向优化后仍无原帖时，进入 `blocked_user_action` 或请用户当次明确覆盖。`reported_synthesis_note_count` 仅记录平台声明的综合样本数，不进入 UGC 配额。
 
@@ -83,7 +83,7 @@
 - `research_tier=standard`：至少 1 篇、来自至少 1 个 `independence_group` 的合格亲历笔记。
 - `research_tier=transport_only`：用于车站、机场、高速入口等纯交通节点；严格 UGC 覆盖率以 `scheduled` core/standard 地点为分母。
 
-为每个合格结论建立 `research.applications[]` 记录，把笔记应用到 `tag`、`guide`、`parking`、`selection`、`timing`、`meal`、`lodging` 或 `image`。直接原帖的应用类型不能唯一表达主题时，使用 `research_topic` 明确 `overview|route|lodging|food|parking|ticket|scenario`；与点点 claim 共用时与该 claim topic 一致。每个 `scheduled` core/standard 地点至少拥有一条研究应用，形成“笔记 → 结论 → 地点 → 规划”的闭环。`fallback/recommended` 展示主观体验时同样建立至少一条亲历 UGC 应用。
+为每个合格结论建立 `research.applications[]` 记录，把笔记应用到 `tag`、`guide`、`parking`、`selection`、`timing`、`meal`、`lodging` 或 `image`。直接原帖的应用类型不能唯一表达主题时，使用 `research_topic` 明确 `overview|route|lodging|food|parking|ticket|scenario`；与点点 claim 共用时与该 claim topic 一致。每个 `scheduled / fallback` core/standard 地点至少拥有一条研究应用，形成“笔记 → 结论 → 地点 → 规划”的闭环。`recommended` 展示主观体验时同样建立至少一条亲历 UGC 应用。
 
 体验型决策记录 `experience_based=true` 和 `place_ids`，并引用至少一篇与这些地点相交的合格小红书笔记。
 
@@ -174,3 +174,9 @@ python3 scripts/materialize_image_assets.py <work-packet.json> \
 最终交付同时报告：已读单篇笔记数、合格亲历笔记数、独立组数、推广排除数、`scheduled` 地点 UGC 覆盖率、保留地点数与角色分布、图片覆盖率和待用户协助项。
 
 FlyAI 的商品、价格、库存线索、图片和跳转链接写入 `travel_inventory`，保留查询时间、原始字段路径与私有 Provider 快照。图片归属等需进入可发布证据链的 claim 使用 `source_type=commercial_inventory` 与 `channel=flyai`，并在用户准备预订时复核易变字段。
+
+## 从用户给的笔记继续找
+
+把用户分享的原帖作为首批种子，保留完整分享链接及访问参数。记录作者、标题、实际游玩日期与发帖时间；提取门店、地点、交通和体验后，再用地点名配“近期实拍”“排队”“踩雷”等短词查相反意见，阅读评论并区分作者和评论者。争议按季节、客流、人群拆开，说明哪些条件会改变决定。评论和转载沿用原素材的独立组。
+
+输出来源用“作者｜标题”链接到实际打开过的分享地址，完整保留 xsec_token、xsec_source 等原始参数。链接失效先刷新；仅有内部去重地址时写作者和标题便于重搜。榜单只在用户授权或 profile 明确允许时用于发现和比对，仍需查官网、官方公众号与高质量原帖。

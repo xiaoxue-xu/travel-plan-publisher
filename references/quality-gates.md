@@ -95,10 +95,10 @@
 
 ### 右栏
 
-- 右栏不是严格的天气、入住、就餐顺序。
-- 右栏出现待办、理由、取舍、Plan B 或第四个模块。
+- 右栏打乱天气、实际过夜、餐次、当天要做的顺序。
+- 右栏出现决策过程、取舍或 Plan B，或遗漏已确认任务及勾选状态。
 - 住宿引用的地点不是住宿类。
-- 餐次使用区域名、“附近解决”“景区内自选”“待定”等非具体店名，或没有引用美食地点。
+- 门店餐次使用区域名、“附近解决”“景区内自选”“待定”等非具体店名，或没有引用美食或餐厅地点。
 - 行程开始前已结束的餐次仍被生成，或不适用餐次留下空占位。
 - 酒店或餐厅有备选，但缺少备选地点、触发条件或原因。
 
@@ -163,7 +163,7 @@
 以下条件全部成立时，Notion 发布进入完成状态：
 
 1. 已验证 Notion artifact 生成唯一确定性发布包，其完整性哈希和 `expected.structure_sha256` 均与包内内容一致。
-2. `page.publish_steps` 按正文段、地点画廊、正文段、支出表格的顺序发布，标题与正文只从已验证 artifact 派生。
+2. 新建页面的 `page.publish_steps` 按正文段、地点画廊、正文段、支出表格的顺序发布，标题与正文只从已验证 artifact 派生。
 3. 页面回读中的固定章节、每日 70/30、日期/天气首块、浅黄色 Tips、`3+3+2` Checklist 和两个章节内原生视图均与发布包一致。
 4. 地点与支出数据库的 title、字段名/类型、可见记录多重集、主键身份/数量和 managed view 与发布包一致。
 5. 图片以稳定名、数量、Notion 原生文件类型与实际下载后的 SHA-256/MIME/字节数/尺寸验证；当前用户解析为 `current_user`，业务 URL 保留完整字符串，数值的 `null` 与 `0` 保持原语义。
@@ -183,7 +183,7 @@
 7. 点点 scopes 的城市/POI 归属、多维单主题短关键词、`searches[].query/topic/location_terms`、`sessions[].search_id`、每个目的地城市的 overview/food 及适用的 lodging/parking 会话、跨目的地 `route_timing` 覆盖、`complete/needs_refinement` 会话、`refinement_reason/refined_to_search_id`、answer claims、召回原帖身份、用户覆盖与受阻状态合法。
 8. 单篇小红书原帖的 `origin_kind=original_note`、已注册 Provider `read_audit`、正文读取、`experience_basis`、`independence_group`、评论三态、`presentation_url` 访问验证与 research application 闭环；`discovery_claim_ids` 所链 claim、召回身份与原帖证据一致。
 9. `scheduled/fallback` core 2 个独立组、standard 1 个独立组的 UGC 覆盖，以及 `scheduled/fallback` core 100% / core+standard 80% 的图片覆盖；`recommended` 完成可信证据与图片处理留痕。
-10. 每个目的地/独立游览 scope 有至少一条点点 claim 发现链；所有 `scheduled` POI 保持分层 UGC 覆盖，直接搜索可补充 scope 内的其他 POI。
+10. 每个目的地/独立游览 scope 有至少一条点点 claim 发现链；所有 `scheduled / fallback` POI 保持分层 UGC 覆盖，直接搜索可补充 scope 内的其他 POI。
 11. `candidate_evaluations` 的 retained/excluded 语义与 `place_ref` 闭合；地点 `city_id` 引用与 scope 城市归属、`planning_role + suitability_note + tag_vocabulary` 合法，以及地区列和预约列的条件启用规则。
 12. 右栏字段集合与顺序；餐次按早餐、午餐、晚餐排序。
 13. 天气 D0、D39 可展示，D40 不可展示；城市去重、代码、URL、温度、状态、emoji 与 Tips 引用保持同源；未查到的城市按名称降级。
@@ -195,7 +195,7 @@
 19. 同一输入连续渲染两次的字节哈希一致。
 20. 三端语义指纹一致，至少覆盖标题、日期与事件 ID、天气显示、酒店与餐厅 place ID、决策/预案、地点记录，以及支出金额和预订链接；Notion 正文通过结构化内容与工作包比对，指纹保留在验证结果中。
 21. Notion 每日左右栏的首块分别为日期与天气，正文只包含面向读者的内容块。
-22. Notion 发布包的来源哈希、完整性哈希、四步发布序列、两个数据库契约和 expected 结构哈希为确定值。
+22. Notion 发布包的来源哈希、完整性哈希、新建或局部发布序列、两个数据库契约和 expected 结构哈希为确定值。
 23. Notion 线上回读使用主页 fetch、两个 database fetch 和全量 query 快照重建规范化结构，并与 expected 哈希完全一致。
 24. `image_batch.status=complete` 且全部可发布地点已分区为 `verified/failed`；图片从 `source_url` 落地后的本地文件与 `asset` 契约一致；Notion 完成原生上传与实际可见性校验，飞书完成附件上传/file_token/可见性校验，Markdown 使用已交付的相对本地资产。
 25. `travelers[]` 与 `transport_bookings[]` 关联闭合，冲突按旅行者分区验证。
@@ -227,8 +227,8 @@
 | onsite 只有时间、地点、动作 | 通过 |
 | 左栏只有执行备注 | 通过 |
 | 左栏出现选择理由或 Plan B | 失败 |
-| 右栏为天气、入住、就餐 | 通过 |
-| 右栏插入待办或 Plan B | 失败 |
+| 右栏为天气、适用过夜和餐次、可选当天要做 | 通过 |
+| 右栏插入 Plan B 或重复物品清单 | 失败 |
 | 首日 19:00 出发，不含早餐和午餐 | 通过 |
 | 餐厅写“景区附近解决” | 失败 |
 | 当日真实最后事件是晚餐 | 通过 |
@@ -309,7 +309,14 @@
 | 文档与数据库 | 10 | 固定母版、平台原生视图和三端一致 |
 | 发布与回读 | 5 | 创建结果已回读，无错误声明 |
 
-## 6. 人工审阅边界
+## 6. 交付前通读
+
+- 按[旅行写法](traveler-writing.md)通读全部可见内容与回复，逐条处理校验器标记的生硬措辞和空泛提醒。真实安全限制、尚未开售和确切的截止时刻照实保留。
+- 分人走完主路线和每个备选，跨午夜、换司机、接驳、行李和休息都要算。确认主预算只计一套。核对左栏吃住与右栏摘要、待办与整趟清单。
+- 有地图时，按线路逐站核对顺序、方向、里程与入口。仅有导航链接时按实际结果交付。确认图片和二维码真正可见。
+- 局部修订执行[三份比对](revision.md)，改动超出范围先停。回读包含 Tips 正文、物品与任务勾选状态、数据库原生附件和分组视图。
+
+## 7. 人工审阅边界
 
 以下不能仅靠字段存在、正则或分数判断：
 

@@ -4,6 +4,14 @@
 
 版本号遵循 [Semantic Versioning](https://semver.org/)。已发布版本通过独立 Git 标签与 GitHub Release 保留，不覆盖或复写历史发布。
 
+## [3.3.0] - 2026-12-20
+
+- 旅行灵感、可行性判断、完整行程和局部修改分别处理。新增场景指引、当季体验判断和小红书近期实拍与反面意见核对。
+- 地点收集支持推荐程度、适合时段、耗时、核心体验、导航和分类视图。每日卡片支持关键任务与勾选状态。
+- 支持逐人跨天时间检查、独立交通备选、驾驶与停留时间、每日高德道路图和导航。可选专属地图及二维码。
+- 时间线合并重复到达动作；正文检查内部编号、空泛提醒和生硬表述。复核门店餐次、Tips 正文、附件与任务状态。
+- 局部修订比较上次发布、最新回读和拟改内容；保留工作包 6.0 / 6.1 的读取路径。通用版不含个人配置。
+
 ## [3.2.0] - 2026-09-05
 
 ### Added
@@ -46,6 +54,7 @@
 - 城市级天气快照、天气状态与 emoji 的同证据映射。
 - 晚餐后的夜景、演出、散步、夜宵、继续赶路或返回休息等可选日程建模。
 
+[3.3.0]: https://github.com/xiaoxue-xu/travel-plan-publisher/releases/tag/v3.3.0
 [3.2.0]: https://github.com/xiaoxue-xu/travel-plan-publisher/releases/tag/v3.2.0
 [3.1.1]: https://github.com/xiaoxue-xu/travel-plan-publisher/releases/tag/v3.1.1
 [3.0.2]: https://github.com/xiaoxue-xu/travel-plan-publisher/releases/tag/v3.0.2

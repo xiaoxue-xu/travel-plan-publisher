@@ -9,11 +9,17 @@
 	<column ratio="30">
 		### {WEATHER_OR_CITY_CHAIN} {color="blue_bg"}
 
-		入住：{LODGING}
+		{OVERNIGHT_LINE_IF_NEEDED}
 
 		{APPLICABLE_MEALS_ONE_PER_LINE}
+
+		{DAILY_TASKS_IF_NEEDED}
 	</column>
 </columns>
+
+{DAY_ROUTE_AND_NAVIGATION_IF_NEEDED}
+
+{FOLDED_ALTERNATIVES_IF_NEEDED}
 
 <callout icon="💡" color="yellow_bg">
 	## Tips

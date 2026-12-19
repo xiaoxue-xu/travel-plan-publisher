@@ -1,4 +1,4 @@
 interface:
-  display_name: "旅行规划（通用版） v3.2.0"
+  display_name: "旅行规划（通用版） v3.3.0"
   short_description: "先调研地点库，再规划并发布可执行、可追溯的多平台旅行文档"
   default_prompt: "使用 $travel-plan-publisher 调研目的地并为我制定一份完整旅行计划。"

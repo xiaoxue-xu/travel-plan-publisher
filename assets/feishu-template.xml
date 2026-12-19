@@ -8,10 +8,13 @@
   </column>
   <column width-ratio="0.300000">
     <h2 background-color="light-blue">{WEATHER_OR_CITY_CHAIN}</h2>
-    <p>入住：{LODGING}</p>
-    <p>{APPLICABLE_MEALS_ONE_PER_LINE}</p>
+    {OVERNIGHT_LINE_IF_NEEDED}
+    {APPLICABLE_MEALS_ONE_PER_LINE}
+    {DAILY_TASKS_IF_NEEDED}
   </column>
 </grid>
+{DAY_ROUTE_AND_NAVIGATION_IF_NEEDED}
+{FOLDED_ALTERNATIVES_IF_NEEDED}
 <callout emoji="💡" background-color="light-yellow" border-color="yellow">
   <h1>Tips</h1>
   <h2>总体路线</h2>
@@ -26,7 +29,6 @@
 </callout>
 <h1>地点收集</h1>
 <callout emoji="📍" background-color="light-blue" border-color="blue">
-  <p>地点库使用本次旅行独立 Base 的“地点收集”画廊视图。</p>
   <p><a href="{FEISHU_PLACES_GALLERY_VIEW_URL}">打开地点收集画廊</a></p>
 </callout>
 <h1>check List</h1>
@@ -47,8 +49,6 @@
 </grid>
 <h1>支出</h1>
 <callout emoji="💳" background-color="light-green" border-color="green">
-  <p>支出库使用同一旅行 Base 的“支出”表格视图。</p>
-  <p>支出表包含 URL 类型的“预订链接”；无 FlyAI 精确匹配结果时单元格留空。</p>
   <p><a href="{FEISHU_EXPENSES_GRID_VIEW_URL}">打开支出表格</a></p>
 </callout>
 </doc>

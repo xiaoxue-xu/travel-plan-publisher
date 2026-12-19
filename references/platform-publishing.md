@@ -28,7 +28,7 @@
 
 - 每日卡整体使用 70/30 双栏。左栏首行是浅黄色 `MM.DD`，右栏首行是浅蓝色天气或城市链，两个首行位于双栏内并垂直对齐。
 - 左栏在日期下方呈现六要素时间线及执行备注：时间、出发地、交通方式、预计到达时间、目的地、动作；根据事件省略不适用要素。
-- 右栏首行直接显示天气字符串，随后使用普通段落显示 `入住：{{酒店名}}`，再按早餐、午餐、晚餐的顺序逐行显示适用餐次。
+- 右栏首行直接显示天气字符串，随后使用普通段落显示 `入住：{{酒店名}}`，再逐行显示适用餐次、可选“当天要做”和原生勾选框。无过夜安排时省略入住段。每日分栏结束后显示路线图，再列分段导航。
 - 选择理由、比较、代价和 Plan B 统一进入 `Tips`。`Tips` 使用一个包含标题和全部子章节的浅黄色容器。
 - 天气数据按规则形成规划时快照：来源提供天气状态时按固定映射显示 emoji，来源仅提供温度时显示温度，超出查询范围或日期待定时显示城市链。
 - `check List` 固定使用三行 `3+3+2` 分栏和原生 checkbox，分栏前可加一句分组说明。
@@ -57,13 +57,15 @@ python3 scripts/notion_publish_bundle.py <materialized-work-packet.json> \
 - `page.title`：从已验证 artifact 的唯一一级标题提取。
 - `page.body`：从已验证 artifact 提取的读者正文，以 `行程规划` 开始。
 - `source.asset_base=work_packet_directory`：发布器从工作包所在目录解析所有图片 `asset_ref`。
-- `page.publish_steps`：按“正文至地点标题 → 地点画廊 → check List 至支出标题 → 支出表格”排列的四步发布序列。
+- `page.publish_steps`：新建时按“正文至地点标题 → 地点画廊 → check List 至支出标题 → 支出表格”排列的四步发布序列。
 - `databases.places/expenses`：原生数据库的 schema、select 选项、可见 records 和 managed views。
 - `expected.structure_sha256`：页面块结构、可见数据库字段/记录和 managed views 的规范化哈希。
 
 发布调用逐步消费 `page.publish_steps`，数据库只使用发布包内的 schema、records 和 views。运行时 page/database/data-source/view/record ID 与 Notion 托管的签名媒体 URL 由发布日志承载；完整业务 URL、数值中的 `null/0` 和图片 `asset_ref/SHA-256/MIME/尺寸` 参与语义比对。工作包的 `source_url` 仅作溯源，不会成为数据库 FILES 值。
 
-### 发布顺序
+局部修订按[修订规则](revision.md)匹配原页面、块和行，执行差异，不调用新建流程。签名媒体地址过期时重新 fetch 取当前地址，原生图片按内容哈希比对。
+
+### 新建顺序
 
 1. 读取 `notion://docs/enhanced-markdown-spec` 和 `notion://docs/view-dsl-spec`。
 2. 生成并验证确定性发布包。
@@ -82,6 +84,7 @@ python3 scripts/validate_notion_live.py \
   --places-query <places-query.json> \
   --expenses-fetch <expenses-fetch.json> \
   --expenses-query <expenses-query.json> \
+  --self-fetch <self-fetch.json> \
   --output <notion-live-validation.json>
 ```
 
@@ -141,7 +144,9 @@ python3 scripts/validate_notion_live.py \
 
 ### 局部更新
 
-更新已发布文档时先解析 `update_control`。`mode=partial` 只生成和执行 `allowed_sections` 对应的发布步骤；例如只扩充地点收集时，只更新地点数据库及它的原生视图。更新前回读 `frozen_sections`并计算 `baseline_section_sha256`，更新后再回读比较；标题、正文、Tips、Checklist 或支出等冻结内容语义一致时，局部更新才算完成。
+路线图按发布包的 page.map_uploads 在对应位置上传原生图片，替换本地路径；飞书同时回读图片 token。专属地图优先用可扫的二维码，原生 URI 在客户端验证成功再用；保留逐段 HTTPS 链接。额外画廊标签使用原库同一数据源，回读名称、类型、筛选与封面。平台缺少折叠时用小标题和段落列备选。
+
+参见[局部修订](revision.md)。更新已发布文档时先解析 `update_control`。`mode=partial` 只生成和执行 `allowed_sections` 对应的发布步骤；例如只扩充地点收集时，只更新地点数据库及它的原生视图。更新前回读 `frozen_sections`并计算 `baseline_section_sha256`，更新后再回读比较；标题、正文、Tips、Checklist 或支出等冻结内容语义一致时，局部更新才算完成。
 
 ## 7. 可复用偏好档案
 

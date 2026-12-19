@@ -16,6 +16,11 @@
 | 分类 | 必选 | SELECT | select（单选） | 景点、住宿、商场、美食等，允许动态扩展 |
 | 安排情况 | 必选 | SELECT | select（单选） | 由 `planning_role` 映射为已安排、备选、推荐 |
 | 标签 | 必选 | MULTI_SELECT | select（多选） | 客观指标与主观体验特征 |
+| 推荐程度 | 按需 | SELECT | select（单选） | recommendation：优先体验、值得考虑、顺路体验 |
+| 适合时段 | 按需 | RICH_TEXT | text | best_time：亮灯后、开园首小时等 |
+| 建议耗时 | 按需 | RICH_TEXT | text | suggested_duration：如 1–2 小时 |
+| 核心体验 | 按需 | RICH_TEXT | text | core_experience：一句写出值得来的原因 |
+| 导航 | 按需 | URL | url | navigation_url：核对入口的 HTTPS 导航链接 |
 | 适用情境 | 必选 | RICH_TEXT | text | 说明该地点适合的需求、时段或触发条件 |
 | 备注/攻略 | 可空 | RICH_TEXT | text | 游玩、点单、入口等注意事项，可附来源链接 |
 | 预约情况 | 任一地点需预约时全库创建 | RICH_TEXT | text | 买票、入园、时段和操作方式 |
@@ -23,6 +28,8 @@
 | 图片 | 值可空 | FILES | attachment | 1–3 张逐图确认地点关联且适合发布的官方、合格 UGC 或 FlyAI 商品图 |
 
 只有一个城市/地区时省略“地区”字段。所有地点都无需预约时省略“预约情况”字段。地点收集展示漏斗中全部保留地点，不只展示已排入正文的地点。
+
+按需列有值时才创建。地点多时设 `places_database.group_views=true`，保留全部地点画廊，增加按安排情况和实际分类筛选的同库视图。卡片优先露出图、名称、推荐程度和时段，详细攻略放入地点详情。推荐程度与是否排入行程分开判断。
 
 ### 角色与语义
 

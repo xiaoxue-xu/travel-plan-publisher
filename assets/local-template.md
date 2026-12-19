@@ -10,9 +10,13 @@
 </tr>
 <tr>
 <td style="vertical-align:top; padding:10px 12px;">{TIMELINE_ITEMS_WITH_EXECUTION_NOTES}</td>
-<td style="vertical-align:top; padding:10px 12px;">入住：{LODGING}<br>{APPLICABLE_MEALS_ONE_PER_LINE}</td>
+<td style="vertical-align:top; padding:10px 12px;">{OVERNIGHT_LINE_IF_NEEDED}{APPLICABLE_MEALS_ONE_PER_LINE}{DAILY_TASKS_IF_NEEDED}</td>
 </tr>
 </table>
+
+{DAY_ROUTE_AND_NAVIGATION_IF_NEEDED}
+
+{FOLDED_ALTERNATIVES_IF_NEEDED}
 
 <section class="travel-tips" style="background-color:#FFF4CC; padding:16px 18px; border-radius:8px;">
 <h2>Tips</h2>
@@ -29,11 +33,9 @@
 
 ## 地点收集
 
-> 本地 Markdown 以表格和图片链接呈现地点数据库的等价信息。
-
-| 地点 | 地区（按需） | 分类 | 标签 | 备注/攻略 | 预约情况（按需） | 停车建议 | 图片 |
-|---|---|---|---|---|---|---|---|
-| {PLACE_NAME} | {REGION_IF_USED} | {CATEGORY} | {TAGS} | {NOTES_WITH_SOURCE_LINKS} | {RESERVATION_IF_USED} | {PARKING_ADVICE} | {IMAGE_LINKS_IF_ANY} |
+| 地点 | 地区 | 安排情况 | 适用情境 | 分类 | 标签 | 备注/攻略 | 推荐程度 | 适合时段 | 建议耗时 | 核心体验 | 导航 | 预约情况 | 停车建议 | 图片 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| {PLACE_NAME} | {REGION_IF_USED} | {ROLE_LABEL} | {SUITABILITY_NOTE} | {CATEGORY} | {TAGS} | {NOTES_WITH_SOURCE_LINKS} | {RECOMMENDATION_IF_USED} | {BEST_TIME_IF_USED} | {DURATION_IF_USED} | {EXPERIENCE_IF_USED} | {NAVIGATION_IF_USED} | {RESERVATION_IF_USED} | {PARKING_ADVICE} | {LOCAL_IMAGES_IF_ANY} |
 
 {OPTIONAL_PLACE_IMAGE_BLOCKS}
 
@@ -59,8 +61,6 @@
 </table>
 
 ## 支出
-
-> 本地 Markdown 以表格呈现支出数据库的等价信息；金额与状态以表内记录为准。
 
 | 项目 | 预估支出 | 实际支出 | 分类 | 创建人 | 状态 | 预订链接 |
 |---|---:|---:|---|---|---|---|

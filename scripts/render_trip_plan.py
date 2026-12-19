@@ -13,11 +13,13 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from weather_lookup import weather_emoji
+from travel_details import MEAL_LABEL, PLACE_FIELDS, active_fields, resolved_meals, task
+from route_maps import route_summary
+from trip_constraints import option_sections
 
 
 SECTION_ORDER = ["行程规划", "Tips", "地点收集", "check List", "支出"]
-MEAL_ORDER = {"breakfast": 10, "lunch": 20, "dinner": 30}
-MEAL_LABEL = {"breakfast": "早餐", "lunch": "午餐", "dinner": "晚餐"}
+MEAL_ORDER = {name: pos for pos, name in enumerate(MEAL_LABEL)}
 CHECKLIST_GROUPS = [
     ("important", "❗️ 重要"),
     ("electronics", "📱 电子用品"),
@@ -160,25 +162,82 @@ def day_date_label(day: dict[str, Any], position: int) -> str:
     return label or f"第{position}天"
 
 
+def _sentence(value: Any) -> str:
+    text = str(value or "").strip().strip("；; ").rstrip("，,")
+    return text if not text or text.endswith(("。", "！", "？", "!", "?", "…", ".")) else text + "。"
+
+
+def _event_action(event: dict[str, Any]) -> str:
+    action = str(event.get("activity") or "").strip().rstrip("。")
+    if event.get("kind") == "transit":
+        action = re.sub(r"^(?:到达|抵达)后(?:[，, ]+|(?=先|再|开始|办理|沿|步行|吃))", "", action)
+    return re.sub(r"^(提前|错峰|稍晚)?(早餐|午餐|晚餐|夜宵)$", r"\1吃\2", action)
+
+
+def _event_note(event: dict[str, Any]) -> str:
+    text = str(event.get("note") or "").strip()
+    return _sentence(re.sub(r"^备注\s*[:：]\s*", "", text))
+
+
+def reader_events(day: dict[str, Any]) -> list[dict[str, Any]]:
+    """Fold only a repeated arrival action. Keep the underlying event ledger intact."""
+    result: list[dict[str, Any]] = []
+    for event in ordered(day.get("timeline", [])):
+        prev = result[-1] if result else {}
+        if (
+            prev.get("kind") == "transit" and event.get("kind") == "onsite"
+            and (prev.get("arrival_day_offset") or 0) == (event.get("start_day_offset") or 0)
+            and prev.get("arrival_time") and prev["arrival_time"] == event.get("start_time")
+            and prev.get("destination") and prev["destination"] == event.get("destination")
+            and prev.get("place_ref") == event.get("place_ref")
+            and prev.get("traveler_ids") == event.get("traveler_ids")
+            and _event_action(prev) == _event_action(event)
+        ):
+            notes = unique([_event_note(prev), _event_note(event)])
+            result[-1] = {**prev, "note": "".join(notes)}
+            continue
+        result.append(event)
+    return result
+
+
 def render_event(event: dict[str, Any], places: dict[str, dict[str, Any]]) -> str:
     start = str(event.get("start_time") or "").strip()
+    if event.get("start_day_offset") == 1:
+        start = "次日 " + start
     destination = str(event.get("destination") or "").strip()
     if not destination and event.get("place_ref"):
         destination = place_name(str(event["place_ref"]), places)
-    activity = str(event.get("activity") or "").strip()
+    activity = _event_action(event)
     if event.get("kind") == "transit":
         origin = str(event.get("origin") or "").strip()
         mode = str(event.get("transport_mode") or "").strip()
         arrival = str(event.get("arrival_time") or "").strip()
         offset = int(event.get("arrival_day_offset") or 0)
         arrival_text = f"次日 {arrival}" if offset == 1 else arrival
-        text = f"{start} 从{origin}出发，{mode}，预计 {arrival_text} 到达{destination}，{activity}。"
+        if mode in {"步行", "自驾", "驾车", "开车", "打车", "骑行"}:
+            movement = f"从{origin}{mode}出发"
+        elif mode in {"高铁", "地铁", "火车", "公交车", "出租车", "轮渡", "飞机"}:
+            movement = f"从{origin}坐{mode}出发"
+        else:
+            movement = f"从{origin}出发，{mode}"
+        text = f"{start} {movement}，预计 {arrival_text} 到{destination}，{_sentence(activity)}"
     else:
-        text = f"{start} 到达{destination}，{activity}。"
-    note = str(event.get("note") or "").strip()
-    if note:
-        text += f" 备注：{note}。"
-    return re.sub(r"。+", "。", text)
+        # An on-site action (e.g. waking up or checking out) is not an arrival.
+        if activity.startswith((f"在{destination}", f"到{destination}", f"从{destination}")):
+            action = activity
+        elif activity.startswith("起床"):
+            action = activity
+        else:
+            action = f"在{destination}{activity}"
+        text = f"{start} {_sentence(action)}"
+    if event.get("drive"):
+        from trip_constraints import drive_note
+
+        drive = _sentence(drive_note(event))
+        if drive not in text:
+            text += drive
+    note = _event_note(event)
+    return text if text.endswith(note) else text + note
 
 
 def _city_display_name(
@@ -230,19 +289,19 @@ def weather_text(day: dict[str, Any], cities: dict[str, dict[str, Any]]) -> str:
 def lodging_text(day: dict[str, Any], places: dict[str, dict[str, Any]]) -> str:
     lodging = day.get("sidebar", {}).get("lodging", {})
     if lodging.get("status") == "not_required":
-        return "无需住宿"
-    primary = place_name(lodging.get("place_ref"), places) or "待确认"
+        return ""
+    primary = place_name(lodging.get("place_ref"), places) or lodging.get("label", "")
     alternative = lodging.get("alternative")
     if alternative:
         alt = place_name(alternative.get("place_ref"), places)
         trigger = str(alternative.get("trigger") or "").strip()
         reason = str(alternative.get("reason") or "").strip()
-        primary += f"（{trigger}时选择{alt}，因为{reason}）"
+        primary += f"（{trigger}就去{alt}，{reason}）"
     return primary
 
 
 def meals_text(day: dict[str, Any], places: dict[str, dict[str, Any]]) -> list[str]:
-    meals = day.get("sidebar", {}).get("meals", [])
+    meals = resolved_meals(day, places)
     meals = sorted(
         meals,
         key=lambda item: (
@@ -255,7 +314,7 @@ def meals_text(day: dict[str, Any], places: dict[str, dict[str, Any]]) -> list[s
     for meal in meals:
         meal_type = str(meal.get("meal_type") or "")
         label = MEAL_LABEL.get(meal_type, meal_type or "就餐")
-        value = place_name(meal.get("place_ref"), places) or "待确认"
+        value = place_name(meal.get("place_ref"), places) or meal.get("label", "")
         note = str(meal.get("note") or "").strip()
         if note:
             value += f"（{note}）"
@@ -264,7 +323,7 @@ def meals_text(day: dict[str, Any], places: dict[str, dict[str, Any]]) -> list[s
             alt = place_name(alternative.get("place_ref"), places)
             trigger = str(alternative.get("trigger") or "").strip()
             reason = str(alternative.get("reason") or "").strip()
-            value += f"；{trigger}时选择{alt}，因为{reason}"
+            value += f"；{trigger}就去{alt}，{reason}"
         result.append(f"{label}：{value}")
     return result
 
@@ -294,13 +353,17 @@ def semantic_manifest(packet: dict[str, Any]) -> dict[str, Any]:
                 "weather": weather_text(day, cities),
                 "timeline": [
                     render_event(event, places)
-                    for event in ordered(day.get("timeline", []))
+                    for event in reader_events(day)
                 ],
                 "lodging": lodging_text(day, places),
                 "meals": meals_text(day, places),
+                "tasks": [task(x) for x in day.get("daily_tasks", [])],
+                "route": day.get("route_map"),
             }
             for position, day in enumerate(packet.get("days", []), start=1)
         ],
+        "options": option_sections(packet),
+        "amap_map": packet.get("trip", {}).get("amap_map"),
         "tips": _tips_blocks(packet),
         "places": [
             {
@@ -312,6 +375,7 @@ def semantic_manifest(packet: dict[str, Any]) -> dict[str, Any]:
                 "suitability_note": row.get("suitability_note"),
                 "category": row.get("category"),
                 "tags": unique(str(tag) for tag in row.get("tags", [])),
+                **{key: row.get(key) for _, key, _ in PLACE_FIELDS if row.get(key)},
                 "guide_notes": row.get("guide_notes"),
                 "reservation": row.get("reservation"),
                 "parking_advice": row.get("parking_advice"),
@@ -340,7 +404,7 @@ def semantic_manifest(packet: dict[str, Any]) -> dict[str, Any]:
             for row in ordered(packet.get("expenses_database", {}).get("records", []))
         ],
         "checklist": {
-            key: [str(value) for value in packet.get("checklist", {}).get(key, [])]
+            key: [task(value) for value in packet.get("checklist", {}).get(key, [])]
             for key, _ in CHECKLIST_GROUPS
         },
     }
@@ -359,7 +423,9 @@ def _tips_blocks(packet: dict[str, Any]) -> list[tuple[str, list[str]]]:
     notes = [str(note).strip() for note in tips.get("notes", []) if str(note).strip()]
     if not route and notes:
         route, notes = notes[0], notes[1:]
-    blocks: list[tuple[str, list[str]]] = [("总体路线", [route or "按行程时间线执行。"])]
+    blocks: list[tuple[str, list[str]]] = []
+    if route:
+        blocks.append(("总体路线", [route]))
 
     decision_lines: list[str] = []
     decision_order = [str(value) for value in tips.get("decision_order", [])]
@@ -369,33 +435,35 @@ def _tips_blocks(packet: dict[str, Any]) -> list[tuple[str, list[str]]]:
         if not decision:
             continue
         day = days.get(str(decision.get("day_id")), {})
-        prefix = str(day.get("label") or day.get("date") or "全程")
-        reason = str(decision.get("reason") or "").rstrip("。；；; ")
-        text = f"{prefix} · {decision.get('decision', '')}：{reason}"
-        tradeoff = str(decision.get("tradeoff") or "").strip()
-        if tradeoff:
-            text += f"；取舍：{tradeoff.lstrip('；; ')}"
-        decision_lines.append(text)
-    blocks.append(("为什么这样安排", decision_lines or ["无需额外说明的规划者决策。"]))
+        prefix = day_date_label(day, 1) + " " if day.get("date") or day.get("label") else ""
+        parts = unique(_sentence(decision.get(key)) for key in ("decision", "reason", "tradeoff"))
+        if parts:
+            text = "".join(parts)
+            decision_lines.append(text if text.startswith(prefix.strip()) else prefix + text)
+    if decision_lines:
+        blocks.append(("为什么这样安排", unique(decision_lines)))
 
     reminders = notes + [str(value).strip() for value in tips.get("important_reminders", []) if str(value).strip()]
     rechecks = [str(value).strip() for value in tips.get("recheck_items", []) if str(value).strip()]
-    blocks.append(("重要提醒", reminders or ["按预约与营业时间执行。"]))
+    reminders = unique(_sentence(value) for value in reminders)
+    if reminders:
+        blocks.append(("重要提醒", reminders))
 
     contingencies: list[str] = []
     for item in tips.get("contingencies", []):
-        trigger = str(item.get("trigger") or "").strip()
+        trigger = str(item.get("trigger") or "").strip().rstrip("，。；")
         action = str(item.get("action") or "").strip()
-        reason = str(item.get("reason") or "").strip()
+        reason = str(item.get("reason") or "").strip().rstrip("。")
         line = f"{trigger} → {action}"
         if reason:
             line += f"（{reason}）"
         contingencies.append(line)
     if contingencies:
-        blocks.append(("Plan B", contingencies))
+        blocks.append(("Plan B", unique(contingencies)))
 
     checked_at = str(packet.get("sources_checked_at") or "未记录")
-    info = [f"信息核验日期：{checked_at}"] + [f"临行复核：{item}" for item in rechecks]
+    info = [f"核对日期：{checked_at}"]
+    info.extend(item for item in unique(_sentence(value) for value in rechecks) if item not in reminders)
     blocks.append(("信息核验", info))
     return blocks
 
@@ -444,6 +512,7 @@ def _markdown_places(packet: dict[str, Any]) -> list[str]:
             ('备注/攻略', "guide_notes"),
         ]
     )
+    columns.extend((label, key) for label, key, _ in active_fields(database.get("records", [])))
     if policy.get("reservation_enabled"):
         columns.append(("预约情况", "reservation"))
     columns.extend([('停车建议', "parking_advice"), ('图片', "images")])
@@ -459,6 +528,8 @@ def _markdown_places(packet: dict[str, Any]) -> list[str]:
             elif field == "reservation":
                 reservation = value or {}
                 value = str(reservation.get("instruction") or "") if reservation.get("required") else "无需预约"
+            elif field == "navigation_url" and value:
+                value = f"[导航]({value})"
             elif field == "images":
                 image_values = []
                 for image in sorted(
@@ -517,6 +588,78 @@ def _checklist_note(packet: dict[str, Any]) -> str:
     ).strip()
 
 
+def _check(value, platform):
+    text, checked = task(value)
+    if platform == "notion":
+        return f"\t\t- [{'x' if checked else ' '}] {text}"
+    if platform == "local":
+        flag = " checked" if checked else ""
+        return f'<label><input type="checkbox"{flag} disabled> {html_escape(text)}</label><br>'
+    return "      " + _xml_text("checkbox", text, checked=str(checked).lower())
+
+
+def _sidebar_lines(day, places, platform):
+    stay = lodging_text(day, places)
+    prefix = "入住" if day.get("sidebar", {}).get("lodging", {}).get("status") == "hotel" else "过夜"
+    lines = ([f"{prefix}：{stay}"] if stay else []) + meals_text(day, places)
+    tasks = day.get("daily_tasks", [])
+    if platform == "local":
+        result = [f"<p>{html_escape(line)}</p>" for line in lines]
+        heading = "<strong>当天要做</strong><br>"
+    elif platform == "notion":
+        result = ["\t\t" + line for line in lines]
+        heading = "\t\t**当天要做**"
+    else:
+        result = ["      " + _xml_text("paragraph", line) for line in lines]
+        heading = "      <paragraph>当天要做</paragraph>"
+    if tasks:
+        result.append(heading)
+        result.extend(_check(item, platform) for item in tasks)
+    return result
+
+
+def _media_line(label, path, platform, image=False):
+    if platform == "feishu":
+        if image:
+            return "  " + _xml_text("image", label, src=path)
+        return "  " + _xml_text("a", label, href=path)
+    prefix = "!" if image else "- "
+    return f"{prefix}[{label.replace('[', '【').replace(']', '】')}]({path})"
+
+
+def _route_lines(day, platform):
+    result = []
+    asset = day.get("route_map", {}).get("asset_ref")
+    if asset:
+        result.append(_media_line(f"{day.get('date') or '当天'}路线", asset, platform, True))
+    result.extend(_media_line(label, url, platform) for label, url in route_summary(day))
+    return result + ([""] if result else [])
+
+
+def _trip_extras(packet, platform):
+    lines = []
+    amap = packet.get("trip", {}).get("amap_map")
+    if amap:
+        if amap.get("asset_ref"):
+            lines.append(_media_line("扫码在高德打开全程地图", amap["asset_ref"], platform, True))
+        if platform == "local" or not amap.get("asset_ref"):
+            lines.append(_media_line("用高德打开全程地图", amap["uri"], platform))
+        lines.append("")
+    for title, steps in option_sections(packet):
+        if platform == "notion":
+            lines.append(f"▶ {title}")
+            lines.extend("\t" + line for line in steps)
+        elif platform == "feishu":
+            lines.append("  " + _xml_text("heading", title, level="3", folded="true"))
+            lines.extend("  " + _xml_text("paragraph", line) for line in steps)
+        else:
+            lines.append(f"<details><summary>{html_escape(title)}</summary>")
+            lines.extend(f"<p>{html_escape(line)}</p>" for line in steps)
+            lines.append("</details>")
+        lines.append("")
+    return lines
+
+
 def _notion_checklist(packet: dict[str, Any]) -> list[str]:
     checklist = packet.get("checklist", {})
     lines: list[str] = []
@@ -529,7 +672,7 @@ def _notion_checklist(packet: dict[str, Any]) -> list[str]:
             ratio = "50" if len(row) == 2 else "33.34" if index == 2 else "33.33"
             lines.extend([f'\t<column ratio="{ratio}">', f"\t\t### {label}"])
             values = checklist.get(key, []) or [""]
-            lines.extend(f"\t\t- [ ] {value}" for value in values)
+            lines.extend(_check(value, "notion") for value in values)
             lines.append("\t</column>")
         lines.extend(["</columns>", ""])
     return lines
@@ -551,11 +694,7 @@ def _local_checklist(packet: dict[str, Any]) -> list[str]:
             lines.append('<td style="vertical-align:top; padding:10px; border:1px solid #E5E7EB;">')
             lines.append(f"<strong>{html_escape(label)}</strong><br>")
             for value in checklist.get(key, []) or [""]:
-                lines.append(
-                    '<label><input type="checkbox" disabled> '
-                    + html_escape(str(value))
-                    + "</label><br>"
-                )
+                lines.append(_check(value, "local"))
             lines.append("</td>")
         lines.append("</tr>")
     lines.extend(["</table>", ""])
@@ -585,7 +724,7 @@ def render_local(packet: dict[str, Any]) -> str:
                 f"<!-- TIMELINE_START:{day_id} -->",
             ]
         )
-        for event in ordered(day.get("timeline", [])):
+        for event in reader_events(day):
             lines.append(f"<p>{html_escape(render_event(event, places))}</p>")
         lines.extend(
             [
@@ -593,10 +732,9 @@ def render_local(packet: dict[str, Any]) -> str:
                 "</td>",
                 '<td style="vertical-align:top; padding:10px 12px;">',
                 f"<!-- SIDEBAR_START:{day_id} -->",
-                f"<p>入住：{html_escape(lodging_text(day, places))}</p>",
             ]
         )
-        lines.extend(f"<p>{html_escape(meal)}</p>" for meal in meals_text(day, places))
+        lines.extend(_sidebar_lines(day, places, "local"))
         lines.extend(
             [
                 f"<!-- SIDEBAR_END:{day_id} -->",
@@ -607,6 +745,8 @@ def render_local(packet: dict[str, Any]) -> str:
                 "",
             ]
         )
+        lines.extend(_route_lines(day, "local"))
+    lines.extend(_trip_extras(packet, "local"))
     lines.extend(_local_tips(packet))
     lines.extend(["## 地点收集", "", "<!-- PLACE_DATABASE_LOCAL -->"] + _markdown_places(packet) + [""])
     lines.extend(["## check List", ""] + _local_checklist(packet))
@@ -622,7 +762,7 @@ def _notion_day(day: dict[str, Any], position: int, places: dict[str, Any], citi
         f'\t\t### {day_date_label(day, position)} {{color="yellow_bg"}}',
         "",
     ]
-    for event in ordered(day.get("timeline", [])):
+    for event in reader_events(day):
         lines.append(f"\t\t- {render_event(event, places)}")
     lines.extend(
         [
@@ -630,11 +770,9 @@ def _notion_day(day: dict[str, Any], position: int, places: dict[str, Any], citi
             '\t<column ratio="30">',
             f'\t\t### {weather_text(day, cities)} {{color="blue_bg"}}',
             "",
-            f"\t\t入住：{lodging_text(day, places)}",
-            "",
         ]
     )
-    lines.extend(f"\t\t{meal}" for meal in meals_text(day, places))
+    lines.extend(_sidebar_lines(day, places, "notion"))
     lines.extend(["\t</column>", "</columns>", ""])
     return lines
 
@@ -645,19 +783,17 @@ def render_notion(packet: dict[str, Any]) -> str:
     lines = [f"# {packet.get('title', '')}", "", "## 行程规划", ""]
     for position, day in enumerate(packet.get("days", []), start=1):
         lines.extend(_notion_day(day, position, places, cities))
+        lines.extend(_route_lines(day, "notion"))
+    lines.extend(_trip_extras(packet, "notion"))
     lines.extend(_notion_tips(packet))
     resources = packet.get("platform_resources", {}).get("notion", {})
     lines.extend(["## 地点收集", ""])
     if resources.get("place_database_url"):
         lines.extend([f"[打开地点画廊数据库]({resources['place_database_url']})", ""])
-    else:
-        lines.extend([">发布阶段在此创建地点画廊数据库；不复制静态表格。", ""])
     lines.extend(["## check List", ""] + _notion_checklist(packet))
     lines.extend(["## 支出", ""])
     if resources.get("expense_database_url"):
         lines.extend([f"[打开支出表格数据库]({resources['expense_database_url']})", ""])
-    else:
-        lines.extend([">发布阶段在此创建支出表格数据库；不复制静态表格。", ""])
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -678,7 +814,7 @@ def _feishu_checklist(packet: dict[str, Any]) -> list[str]:
             lines.append("    <column>")
             lines.append("      " + _xml_text("heading", label, level="3"))
             for item in checklist.get(key, []) or [""]:
-                lines.append("      " + _xml_text("checkbox", str(item), checked="false"))
+                lines.append(_check(item, "feishu"))
             lines.append("    </column>")
         lines.append("  </grid>")
     return lines
@@ -703,7 +839,7 @@ def render_feishu(packet: dict[str, Any]) -> str:
                 ),
             ]
         )
-        for event in ordered(day.get("timeline", [])):
+        for event in reader_events(day):
             lines.append("      " + _xml_text("paragraph", render_event(event, places), event_id=str(event.get("id") or "")))
         lines.extend(
             [
@@ -715,12 +851,12 @@ def render_feishu(packet: dict[str, Any]) -> str:
                     level="3",
                     background_color="light-blue",
                 ),
-                "      " + _xml_text("paragraph", f"入住：{lodging_text(day, places)}"),
             ]
         )
-        for meal in meals_text(day, places):
-            lines.append("      " + _xml_text("paragraph", meal))
+        lines.extend(_sidebar_lines(day, places, "feishu"))
         lines.extend(["    </column>", "  </grid>"])
+        lines.extend(_route_lines(day, "feishu"))
+    lines.extend(_trip_extras(packet, "feishu"))
 
     lines.append('  <callout emoji="💡" background-color="light-yellow" border-color="yellow">')
     lines.append("    " + _xml_text("heading", "Tips", level="2"))
@@ -736,7 +872,7 @@ def render_feishu(packet: dict[str, Any]) -> str:
     if place_url:
         lines.append("  " + _xml_text("a", "打开地点收集画廊视图", href=str(place_url), data_resource="place-base-view"))
     else:
-        lines.append("  " + _xml_text("paragraph", "发布阶段在此插入本次旅行 Base 的地点收集画廊视图链接；不复制静态表格。", data_publish_marker="FEISHU_PLACE_BASE_VIEW"))
+        lines.append("  " + _xml_text("paragraph", "", data_publish_marker="FEISHU_PLACE_BASE_VIEW"))
     lines.append("  " + _xml_text("heading", "check List", level="2"))
     lines.extend(_feishu_checklist(packet))
     lines.append("  " + _xml_text("heading", "支出", level="2"))
@@ -744,7 +880,7 @@ def render_feishu(packet: dict[str, Any]) -> str:
     if expense_url:
         lines.append("  " + _xml_text("a", "打开支出表格视图", href=str(expense_url), data_resource="expense-base-view"))
     else:
-        lines.append("  " + _xml_text("paragraph", "发布阶段在此插入同一 Base 的支出表格视图链接；不复制静态表格。", data_publish_marker="FEISHU_EXPENSE_BASE_VIEW"))
+        lines.append("  " + _xml_text("paragraph", "", data_publish_marker="FEISHU_EXPENSE_BASE_VIEW"))
     lines.append("  " + _xml_text("meta", semantic_hash(packet), name="travel-semantic-sha256"))
     lines.append("</doc>")
     return "\n".join(lines) + "\n"
